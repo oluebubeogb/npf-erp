@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth, useLive } from '@/components/AuthProvider';
+import { Drill } from '@/components/Drill';
 import { Icon } from '@/components/Icon';
 import { MapView } from '@/components/MapView';
 import { Card, Empty, ErrorNote, PageHeader, Priority, SkeletonRows, Stat, Status, useApi } from '@/components/ui';
@@ -37,11 +38,11 @@ export default function OverviewPage() {
         <div className="grid-cards sm:grid-cols-2 xl:grid-cols-3">
           {data.zones?.map((z) => (
             <div key={z.zoneId} className="card card-hover">
-              <div className="mb-4 flex items-center gap-3"><span className="icon-tile icon-tile-active"><Icon name="zone" /></span><div className="flex-1 font-semibold text-navy">{z.name}</div>{z.openP1 > 0 && <span className="chip-navy">{z.openP1} P1</span>}</div>
+              <div className="mb-4 flex items-center gap-3"><span className="icon-tile icon-tile-active"><Icon name="zone" /></span><div className="flex-1 font-semibold text-navy">{z.name}</div>{z.openP1 > 0 && <Link href="/platform#zone" title={`Enter ${z.name} to open its P1 incidents`} className="chip-navy transition hover:ring-2 hover:ring-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal">{z.openP1} P1</Link>}</div>
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="rounded-xl bg-gray-50 p-2.5"><div className="text-xl font-semibold text-navy">{z.openIncidents}</div><div className="text-[11px] text-gray-500">Open</div></div>
-                <div className="rounded-xl bg-gray-50 p-2.5"><div className="text-xl font-semibold text-navy">{z.stations}</div><div className="text-[11px] text-gray-500">Stations</div></div>
-                <div className="rounded-xl bg-gray-50 p-2.5"><div className="text-xl font-semibold text-navy">{z.onDuty}</div><div className="text-[11px] text-gray-500">On duty</div></div>
+                <Link href="/platform#zone" title={`Enter ${z.name} to open its records`} className="rounded-xl bg-gray-50 p-2.5 transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal"><div className="text-xl font-semibold text-navy">{z.openIncidents}</div><div className="text-[11px] text-gray-500">Open</div></Link>
+                <Link href="/platform#zone" title={`Enter ${z.name} to open its records`} className="rounded-xl bg-gray-50 p-2.5 transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal"><div className="text-xl font-semibold text-navy">{z.stations}</div><div className="text-[11px] text-gray-500">Stations</div></Link>
+                <Link href="/platform#zone" title={`Enter ${z.name} to open its records`} className="rounded-xl bg-gray-50 p-2.5 transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal"><div className="text-xl font-semibold text-navy">{z.onDuty}</div><div className="text-[11px] text-gray-500">On duty</div></Link>
               </div>
             </div>
           ))}
@@ -60,10 +61,10 @@ export default function OverviewPage() {
       <div className="stack">
         <ErrorNote error={error} />
         <div className="grid-cards grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Open incidents" value={data ? open : '—'} icon="siren" tone="blue" />
-          <Stat label="Open P1 · life at risk" value={data ? p1 : '—'} icon="bolt" tone={p1 ? 'alert' : undefined} />
-          <Stat label="Escalated, not acknowledged" value={data ? esc : '—'} icon="escalation" tone={esc ? 'alert' : undefined} />
-          <Stat label="Officers on duty" value={data?.onDuty ?? '—'} icon="officers" tone="ok" />
+          <Stat label="Open incidents" value={data ? open : '—'} icon="siren" tone="blue" href={data ? '/incidents?status=open' : undefined} />
+          <Stat label="Open P1 · life at risk" value={data ? p1 : '—'} icon="bolt" tone={p1 ? 'alert' : undefined} href={data ? '/incidents?status=open&priority=P1' : undefined} />
+          <Stat label="Escalated, not acknowledged" value={data ? esc : '—'} icon="escalation" tone={esc ? 'alert' : undefined} href={data ? '/incidents?status=AWAITING_ACK&escalated=true' : undefined} />
+          <Stat label="Officers on duty" value={data?.onDuty ?? '—'} icon="officers" tone="ok" href={data ? '/personnel?status=on_duty' : undefined} />
         </div>
         <div className="grid-cards xl:grid-cols-3">
           <Card title="Open incidents" icon="siren" className="xl:col-span-2" actions={<Link href="/incidents" className="btn-quiet btn-sm">View board<Icon name="chevronRight" className="h-3.5 w-3.5" /></Link>}>
@@ -83,15 +84,15 @@ export default function OverviewPage() {
           <div className="stack">
             <Card title="Response times · 7 days" icon="clock">
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-gray-50 p-3"><div className="text-[11px] text-gray-500">Typical acknowledgement</div><div className="text-2xl font-semibold text-navy">{secs(data?.ackSeconds?.p50)}</div></div>
-                <div className="rounded-xl bg-gray-50 p-3"><div className="text-[11px] text-gray-500">Slowest 10%</div><div className="text-2xl font-semibold text-navy">{secs(data?.ackSeconds?.p90)}</div></div>
+                <Link href="/incidents?closed=1&acked=true" title="View the incidents behind the response times" className="group rounded-xl bg-gray-50 p-3 transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal"><div className="text-[11px] text-gray-500">Typical acknowledgement</div><div className="text-2xl font-semibold text-navy group-hover:text-royal">{secs(data?.ackSeconds?.p50)}</div></Link>
+                <Link href="/incidents?closed=1&acked=true" title="View the incidents behind the response times" className="group rounded-xl bg-gray-50 p-3 transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal"><div className="text-[11px] text-gray-500">Slowest 10%</div><div className="text-2xl font-semibold text-navy group-hover:text-royal">{secs(data?.ackSeconds?.p90)}</div></Link>
               </div>
               <p className="mt-2 text-xs text-gray-400">From routing to station acknowledgement · {data?.ackSeconds?.n ?? 0} alerts</p>
             </Card>
             <Card title="Stations" icon="station">
-              <div className="flex items-end gap-2"><span className="text-3xl font-semibold text-navy">{data?.stations ?? '—'}</span><span className="pb-1 text-sm text-gray-500">registered</span></div>
+              <div className="flex items-end gap-2"><Drill href="/stations" title="View all stations" className="text-3xl font-semibold text-navy">{data?.stations ?? '—'}</Drill><span className="pb-1 text-sm text-gray-500">registered</span></div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-green transition-all duration-700" style={{ width: `${data?.stations ? Math.round(((data.verifiedStations ?? 0) / data.stations) * 100) : 0}%` }} /></div>
-              <p className="mt-2 text-xs text-gray-500">{data?.verifiedStations ?? 0} GPS-verified · {data?.byStatus?.CLOSED ?? 0} incidents closed to date</p>
+              <p className="mt-2 text-xs text-gray-500"><Drill href="/stations?verified=true" title="View GPS-verified stations">{data?.verifiedStations ?? 0} GPS-verified</Drill> · <Drill href="/incidents?closed=1&status=CLOSED" title="View closed incidents">{data?.byStatus?.CLOSED ?? 0} incidents closed to date</Drill></p>
             </Card>
           </div>
         </div>

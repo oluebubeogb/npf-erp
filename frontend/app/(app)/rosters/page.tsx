@@ -1,8 +1,10 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Chip, Drill, FilterChips } from '@/components/Drill';
 import { useAuth } from '@/components/AuthProvider';
+import { Combobox, ChoiceButtons } from '@/components/Combobox';
 import { Icon } from '@/components/Icon';
 import { Avatar, Card, Empty, ErrorNote, Field, Modal, NodeSelect, OrgNode, PageHeader, SkeletonRows, useApi } from '@/components/ui';
 import { api, fmtTime } from '@/lib/api';
@@ -21,8 +23,12 @@ function Inner() {
   const now = Date.now();
   const canEdit = !!me && ['SUPER_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO', 'UNIT_HEAD'].includes(me.role);
   const live = (data ?? []).filter((s) => new Date(s.startsAt).getTime() <= now && new Date(s.endsAt).getTime() > now);
+  const router = useRouter();
+  const onDutyOnly = params.get('view') === 'on_duty';
+  const chips: Chip[] = onDutyOnly ? [{ key: 'view', label: 'On duty now', onRemove: () => { const p = new URLSearchParams(params.toString()); p.delete('view'); router.replace(`/rosters${p.toString() ? `?${p}` : ''}`); } }] : [];
+  const shown = onDutyOnly ? live : (data ?? []);
   const groups = new Map<string, Shift[]>();
-  (data ?? []).forEach((s) => { const k = `${day(s.startsAt)}`; groups.set(k, [...(groups.get(k) ?? []), s]); });
+  shown.forEach((s) => { const k = `${day(s.startsAt)}`; groups.set(k, [...(groups.get(k) ?? []), s]); });
 
   return (
     <div>
@@ -31,7 +37,7 @@ function Inner() {
       </PageHeader>
       <div className="stack">
         <ErrorNote error={error || err} />
-        <Card title={<span className="flex items-center gap-2">On duty now <span className="chip-green">{live.length}</span></span>} icon="live">
+        <Card title={<span className="flex items-center gap-2">On duty now <Drill href="/rosters?view=on_duty" title={`View the ${live.length} shift${live.length === 1 ? '' : 's'} on duty now`} className="chip-green">{live.length}</Drill></span>} icon="live">
           {!data ? <SkeletonRows rows={2} /> : !live.length ? <div className="alert-warn">No one is on duty in your area — stations are not ready to receive alerts.</div> : (
             <div className="grid-cards sm:grid-cols-2 xl:grid-cols-3">
               {live.map((s) => (
@@ -44,8 +50,9 @@ function Inner() {
             </div>
           )}
         </Card>
-        <Card title="Shifts · last 12 h to next 48 h" icon="calendar">
-          {!data ? <SkeletonRows /> : !data.length ? <Empty icon="calendar" title="No shifts scheduled" /> : (
+        <FilterChips chips={chips} onClear={() => chips.forEach((c) => c.onRemove())} count={onDutyOnly ? shown.length : undefined} noun="shift" />
+        <Card title={onDutyOnly ? 'Shifts on duty now' : 'Shifts · last 12 h to next 48 h'} icon="calendar">
+          {!data ? <SkeletonRows /> : !shown.length ? <Empty icon="calendar" title="No shifts scheduled" /> : (
             <div className="flex flex-col gap-5">
               {[...groups.entries()].map(([d, list]) => (
                 <div key={d}>
@@ -94,8 +101,8 @@ function CreateShift({ onClose, onDone }: { onClose: () => void; onDone: () => v
       <div className="flex flex-col gap-4">
         <ErrorNote error={err} />
         <div><span className="label">Station / unit</span><NodeSelect nodes={nodes ?? []} types={['DIVISION', 'POST', 'UNIT', 'SPECIAL_FORMATION']} value={f.orgNodeId} onChange={(v) => setF({ ...f, orgNodeId: v })} /></div>
-        <Field label="Officer"><select className="input" value={f.personnelId} onChange={(e) => setF({ ...f, personnelId: e.target.value })}><option value="">Select…</option>{(people ?? []).map((p) => <option key={p.id} value={p.id}>{p.rank} {p.fullName} ({p.orgNode.name})</option>)}</select></Field>
-        <Field label="Role"><select className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="DUTY_DESK">Duty desk</option><option value="RESPONDER">Responder</option><option value="SUPERVISOR">Supervisor</option></select></Field>
+        <div><span className="label">Officer</span><Combobox options={(people ?? []).map((p) => ({ value: p.id, label: `${p.rank} ${p.fullName}`, sub: p.orgNode.name }))} value={f.personnelId} onChange={(v) => setF({ ...f, personnelId: v })} placeholder="Search officers…" emptyText="No officer matches" ariaLabel="Officer" /></div>
+        <div><span className="label">Role</span><ChoiceButtons value={f.role} onChange={(v) => setF({ ...f, role: v })} options={[{ value: 'DUTY_DESK', label: 'Duty desk' }, { value: 'RESPONDER', label: 'Responder' }, { value: 'SUPERVISOR', label: 'Supervisor' }]} /></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Start"><input type="datetime-local" className="input" value={f.startsAt} onChange={(e) => setF({ ...f, startsAt: e.target.value })} /></Field><Field label="End"><input type="datetime-local" className="input" value={f.endsAt} onChange={(e) => setF({ ...f, endsAt: e.target.value })} /></Field></div>
         <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.orgNodeId || !f.personnelId} onClick={save}>Save shift</button></div>
       </div>

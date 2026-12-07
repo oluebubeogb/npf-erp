@@ -1,8 +1,10 @@
 'use client';
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Chip, Drill, FilterChips } from '@/components/Drill';
 import { useAuth } from '@/components/AuthProvider';
+import { Combobox, ChoiceButtons } from '@/components/Combobox';
 import { Icon } from '@/components/Icon';
 import { Card, Empty, ErrorNote, Field, NodeSelect, Notice, OrgNode, PageHeader, SkeletonRows, TYPE_LABEL, useApi } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -17,6 +19,8 @@ function Inner() {
   const { me } = useAuth();
   const params = useSearchParams();
   const highlight = params.get('id');
+  const router = useRouter();
+  const under = params.get('under') || '';
   const { data, error, reload } = useApi<OrgNode[]>('/hierarchy');
   const [f, setF] = useState({ parentId: '', type: '', name: '', code: '' });
   const [q, setQ] = useState('');
@@ -45,7 +49,9 @@ function Inner() {
     catch (e) { setErr((e as Error).message); }
   }
   const toggle = (id: string) => setCollapsed((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const roots = nodes.filter((n) => !n.parentId || !nodes.some((p) => p.id === n.parentId));
+  const underNode = under ? nodes.find((n) => n.id === under) : undefined;
+  const roots = under ? (kids.get(under) ?? []) : nodes.filter((n) => !n.parentId || !nodes.some((p) => p.id === n.parentId));
+  const chips: Chip[] = under ? [{ key: 'under', label: `Directly under: ${underNode?.name ?? 'selected command'}`, onRemove: () => { const p = new URLSearchParams(params.toString()); p.delete('under'); router.replace(`/hierarchy${p.toString() ? `?${p}` : ''}`); } }] : [];
   const render = (n: OrgNode): React.ReactNode => {
     if (visible && !visible.has(n.id)) return null;
     const children = kids.get(n.id) ?? [];
@@ -61,7 +67,7 @@ function Inner() {
           <span className={`truncate text-sm font-medium ${on ? 'text-royal' : 'text-navy'}`}>{n.name}</span>
           <span className="chip-gray hidden sm:inline-flex">{TYPE_LABEL[n.type]}</span>
           <span className="ml-auto hidden font-mono text-[11px] text-gray-400 md:inline">{n.code}</span>
-          {children.length > 0 && <span className="text-[11px] text-gray-400">{children.length}</span>}
+          {children.length > 0 && <Drill href={`/hierarchy?under=${n.id}`} title={`View the ${children.length} unit${children.length === 1 ? '' : 's'} directly under ${n.name}`} className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">{children.length}</Drill>}
         </div>
         {open && children.length > 0 && <ul className="ml-[18px] border-l border-gray-200 pl-2">{children.map(render)}</ul>}
       </li>
@@ -70,13 +76,14 @@ function Inner() {
 
   return (
     <div>
-      <PageHeader title="Command hierarchy" subtitle={data ? `${nodes.length} formations and units` : undefined} icon="hierarchy" />
+      <PageHeader title="Command hierarchy" subtitle={data ? <Drill href="/hierarchy" title="View all formations and units">{nodes.length} formations and units</Drill> : undefined} icon="hierarchy" />
       <div className="grid-cards lg:grid-cols-3">
         <div className="card lg:col-span-2">
           <div className="mb-3 flex items-center gap-3">
             <div className="relative flex-1"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Find a command or unit" value={q} onChange={(e) => setQ(e.target.value)} /></div>
             <button className="btn-quiet btn-sm" onClick={() => setCollapsed(new Set(collapsed.size ? [] : nodes.filter((n) => (kids.get(n.id) ?? []).length).map((n) => n.id)))}>{collapsed.size ? 'Expand all' : 'Collapse all'}</button>
           </div>
+          {chips.length > 0 && <div className="mb-3"><FilterChips chips={chips} onClear={() => chips[0].onRemove()} count={under ? (kids.get(under) ?? []).length : undefined} noun="unit" /></div>}
           <ErrorNote error={error} />
           {!data ? <SkeletonRows /> : !nodes.length || (visible && !visible.size) ? <Empty icon="hierarchy" title="Nothing found" /> : <ul className="flex flex-col gap-0.5">{roots.map(render)}</ul>}
           <p className="mt-4 text-xs text-gray-400">Stations (divisions and posts) are added on the Stations page so each gets a GPS pin.</p>
@@ -87,7 +94,7 @@ function Inner() {
               <ErrorNote error={err} />
               {msg && <Notice tone="ok">{msg}</Notice>}
               <div><span className="label">Under</span><NodeSelect nodes={nodes} value={f.parentId} onChange={(v) => setF({ ...f, parentId: v, type: '' })} /></div>
-              <Field label="Type"><select className="input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}><option value="">Select…</option>{(parent ? CHILDREN[parent.type] : []).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}</select></Field>
+              <div><span className="label">Type</span>{parent ? <ChoiceButtons value={f.type} onChange={(v) => setF({ ...f, type: v })} options={(CHILDREN[parent.type] ?? []).map((t) => ({ value: t, label: TYPE_LABEL[t] }))} /> : <p className="hint">Choose where it goes first.</p>}</div>
               <Field label="Name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Maitama Division" /></Field>
               <Field label="Code"><input className="input" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></Field>
               <button className="btn-primary" disabled={!f.parentId || !f.type || !f.name || !f.code} onClick={save}>Add</button>

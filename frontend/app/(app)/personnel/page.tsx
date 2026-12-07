@@ -1,7 +1,9 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Chip, Drill, FilterChips, qs } from '@/components/Drill';
+import { Combobox, ChoiceButtons } from '@/components/Combobox';
 import { Icon } from '@/components/Icon';
 import { useAuth } from '@/components/AuthProvider';
 import { Avatar, Empty, ErrorNote, Field, Modal, NodeSelect, OrgNode, PageHeader, SkeletonRows, useApi } from '@/components/ui';
@@ -17,22 +19,38 @@ function Inner() {
   const [creating, setCreating] = useState(params.get('new') === '1');
   const [nok, setNok] = useState<{ person: Person } | null>(null);
   const [q, setQ] = useState(params.get('q') ?? '');
-  const [duty, setDuty] = useState(false);
+  const router = useRouter();
+  const nodes = useApi<OrgNode[]>('/hierarchy');
+  const stations = useApi<Array<{ id: string; name: string; orgNodeId: string }>>('/stations');
+  const duty = params.get('status') === 'on_duty';
+  const nodeParam = params.get('node') || '';
+  const stationParam = params.get('station') || '';
+  const setParams = (patch: Record<string, string | null>) => { const p = new URLSearchParams(params.toString()); Object.entries(patch).forEach(([k, v]) => { if (v) p.set(k, v); else p.delete(k); }); router.replace(`/personnel${p.toString() ? `?${p}` : ''}`); };
+  const stationNode = stationParam ? stations.data?.find((x) => x.id === stationParam)?.orgNodeId : undefined;
+  const areaId = nodeParam || stationNode || '';
+  const areaPath = areaId ? nodes.data?.find((n) => n.id === areaId)?.path : undefined;
+  const inArea = (p: Person) => { if (!areaId) return true; const np = nodes.data?.find((n) => n.id === p.orgNode.id)?.path; return !!areaPath && !!np && np.startsWith(areaPath); };
   const canEdit = me && ['SUPER_ADMIN', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO', 'UNIT_HEAD'].includes(me.role);
   const canNok = me && !['AUDITOR', 'DISPATCHER', 'OFFICER'].includes(me.role);
-  const rows = (data ?? []).filter((p) => (!duty || p.onDuty) && (!q || `${p.fullName} ${p.forceNumber} ${p.rank} ${p.orgNode.name}`.toLowerCase().includes(q.toLowerCase())));
-  const on = (data ?? []).filter((p) => p.onDuty).length;
+  const scoped = (data ?? []).filter(inArea);
+  const rows = scoped.filter((p) => (!duty || p.onDuty) && (!q || `${p.fullName} ${p.forceNumber} ${p.rank} ${p.orgNode.name}`.toLowerCase().includes(q.toLowerCase())));
+  const on = scoped.filter((p) => p.onDuty).length;
+  const areaName = stationParam ? stations.data?.find((x) => x.id === stationParam)?.name : nodes.data?.find((n) => n.id === nodeParam)?.name;
+  const chips: Chip[] = [];
+  if (duty) chips.push({ key: 'duty', label: 'On duty now', onRemove: () => setParams({ status: null }) });
+  if (areaId || stationParam) chips.push({ key: 'area', label: `${stationParam ? 'Station' : 'Area'}: ${areaName ?? 'selected'}`, onRemove: () => setParams({ node: null, station: null }) });
 
   return (
     <div>
-      <PageHeader title="Officers" subtitle={data ? `${data.length} officers · ${on} on duty now` : undefined} icon="officers">
+      <PageHeader title="Officers" subtitle={data ? <><Drill href={`/personnel${qs({ node: nodeParam, station: stationParam })}`} title="View all officers">{scoped.length} officers</Drill> · <Drill href={`/personnel${qs({ status: 'on_duty', node: nodeParam, station: stationParam })}`} title="View officers on duty now">{on} on duty now</Drill></> : undefined} icon="officers">
         {canEdit && <button className="btn-primary" onClick={() => setCreating(true)}><Icon name="plus" className="h-4 w-4" />Add officer</button>}
       </PageHeader>
       <div className="stack">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative sm:w-80"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Name, force number, rank or station" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <button onClick={() => setDuty(!duty)} className={`btn-sm btn self-start ${duty ? 'bg-amber-100 text-royal' : 'bg-white text-gray-500 ring-1 ring-gray-200'}`}><span className="h-2 w-2 rounded-full bg-green" />On duty only</button>
+          <button onClick={() => setParams({ status: duty ? null : 'on_duty' })} className={`btn-sm btn self-start ${duty ? 'bg-amber-100 text-royal' : 'bg-white text-gray-500 ring-1 ring-gray-200'}`}><span className="h-2 w-2 rounded-full bg-green" />On duty only</button>
         </div>
+        <FilterChips chips={chips} onClear={() => setParams({ status: null, node: null, station: null })} count={data ? rows.length : undefined} noun="officer" />
         <ErrorNote error={error} />
         <div className="card rtable-wrap">
           {!data ? <SkeletonRows /> : !rows.length ? <Empty icon="officers" title="No officers found" /> : (
@@ -95,7 +113,7 @@ function CreatePerson({ onClose, onDone }: { onClose: () => void; onDone: () => 
       <ErrorNote error={err} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Force number"><input className="input" value={f.forceNumber} onChange={(e) => setF({ ...f, forceNumber: e.target.value })} /></Field>
-        <Field label="Rank"><select className="input" value={f.rank} onChange={(e) => setF({ ...f, rank: e.target.value })}>{RANKS.map((r) => <option key={r}>{r}</option>)}</select></Field>
+        <div><span className="label">Rank</span><Combobox options={RANKS.map((r) => ({ value: r, label: r }))} value={f.rank} onChange={(v) => setF({ ...f, rank: v || 'Constable' })} clearable={false} ariaLabel="Rank" /></div>
         <Field label="Full name" className="sm:col-span-2"><input className="input" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
         <Field label="Posted to" className="sm:col-span-2"><NodeSelect nodes={nodes ?? []} types={['DIVISION', 'POST', 'UNIT', 'SPECIAL_FORMATION']} value={f.orgNodeId} onChange={(v) => setF({ ...f, orgNodeId: v })} /></Field>
         <Field label="Posting order ref"><input className="input" value={f.postingRef} onChange={(e) => setF({ ...f, postingRef: e.target.value })} /></Field>

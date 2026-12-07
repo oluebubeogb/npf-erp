@@ -31,8 +31,13 @@ public class IncidentsController {
   public record StatusDto(@NotNull @Pattern(regexp = STATUS, message = "invalid status") String status, @Size(max = 500) String reason, @Size(max = 60) String outcomeCode) {}
   public record NoteDto(@NotNull @Size(min = 1, max = 2000) String note) {}
 
-  @GetMapping public List<Map<String, Object>> list(@AuthenticationPrincipal AuthUser u, @RequestParam(required = false) String status, @RequestParam(required = false) String open) {
-    return svc.list(u, status == null || status.isEmpty() ? null : status, "true".equals(open));
+  /** List with optional drill-down filters: priority (P1..P4), category, station (station id), scope (org node id),
+   *  escalated=true, acked=true (acknowledged incidents routed in the last 7 days), status=open for all open statuses. */
+  @GetMapping public List<Map<String, Object>> list(@AuthenticationPrincipal AuthUser u, @RequestParam(required = false) String status, @RequestParam(required = false) String open,
+      @RequestParam(required = false) String priority, @RequestParam(required = false) String category, @RequestParam(required = false) UUID station,
+      @RequestParam(required = false) UUID scope, @RequestParam(required = false) String escalated, @RequestParam(required = false) String acked) {
+    var f = new IncidentsService.ListFilter(priority, category, station, scope, "true".equals(escalated), "true".equals(acked));
+    return svc.list(u, status == null || status.isEmpty() || "open".equals(status) ? null : status, "true".equals(open) || "open".equals(status), f);
   }
   @GetMapping("/{id}") public Map<String, Object> detail(@AuthenticationPrincipal AuthUser u, @PathVariable UUID id) { return svc.detail(u, id); }
   @PostMapping public Map<String, Object> create(@AuthenticationPrincipal AuthUser u, @Valid @RequestBody CreateDto d) {

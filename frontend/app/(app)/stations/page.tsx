@@ -3,13 +3,15 @@
 import { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
+import { Combobox, ChoiceButtons } from '@/components/Combobox';
+import { Chip, Drill, FilterChips, qs } from '@/components/Drill';
 import { Icon } from '@/components/Icon';
 import { MapView } from '@/components/MapView';
 import { Empty, ErrorNote, Field, Modal, NodeSelect, OrgNode, PageHeader, SkeletonRows, TYPE_LABEL, useApi } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { LngLat } from '@/lib/map/geo';
 
-interface Station { id: string; orgNodeId: string; officialCode: string; name: string; lat: number; lng: number; address: string | null; dutyPhone: string | null; verified: boolean; active: boolean; nodeType: string; aor: unknown }
+interface Station { id: string; orgNodeId: string; officialCode: string; name: string; lat: number; lng: number; address: string | null; dutyPhone: string | null; verified: boolean; active: boolean; nodeType: string; aor: unknown; path?: string }
 
 function ringOf(aor: unknown): LngLat[] | null {
   const g = aor as { type?: string; coordinates?: unknown } | null;
@@ -31,13 +33,22 @@ function Inner() {
   const sel = params.get('id');
   const canEdit = !!me && ['SUPER_ADMIN', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO'].includes(me.role);
   const canVerify = !!me && ['SUPER_ADMIN', 'ZONE_ADMIN', 'COMMAND_ADMIN'].includes(me.role);
-  const list = useMemo(() => (data ?? []).filter((s) => !q || `${s.name} ${s.officialCode} ${s.address ?? ''}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
+  const nodes = useApi<OrgNode[]>('/hierarchy');
+  const verifiedParam = params.get('verified') || '';
+  const scopeId = params.get('scope') || '';
+  const setParams = (patch: Record<string, string | null>) => { const p = new URLSearchParams(params.toString()); Object.entries(patch).forEach(([k, v]) => { if (v) p.set(k, v); else p.delete(k); }); router.replace(`/stations${p.toString() ? `?${p}` : ''}`); };
+  const scopePath = scopeId ? nodes.data?.find((n) => n.id === scopeId)?.path : undefined;
+  const scoped = useMemo(() => (data ?? []).filter((s) => (!verifiedParam || (verifiedParam === 'true' ? s.verified : !s.verified)) && (!scopeId || (!!scopePath && !!s.path && s.path.startsWith(scopePath)))), [data, verifiedParam, scopeId, scopePath]);
+  const list = useMemo(() => scoped.filter((s) => !q || `${s.name} ${s.officialCode} ${s.address ?? ''}`.toLowerCase().includes(q.toLowerCase())), [scoped, q]);
+  const chips: Chip[] = [];
+  if (verifiedParam) chips.push({ key: 'verified', label: verifiedParam === 'true' ? 'GPS-verified' : 'Not verified', onRemove: () => setParams({ verified: null }) });
+  if (scopeId) chips.push({ key: 'scope', label: `Area: ${nodes.data?.find((n) => n.id === scopeId)?.name ?? 'selected command'}`, onRemove: () => setParams({ scope: null }) });
   const focused = data?.find((s) => s.id === sel);
   const choose = (id: string | null) => router.replace(id ? `/stations?id=${id}` : '/stations');
 
   return (
     <div>
-      <PageHeader title="Stations" subtitle={data ? `${data.length} stations · ${data.filter((s) => s.verified).length} GPS-verified` : undefined} icon="station">
+      <PageHeader title="Stations" subtitle={data ? <><Drill href={`/stations${qs({ scope: scopeId })}`} title="View all stations">{scoped.length} stations</Drill> · <Drill href={`/stations${qs({ verified: 'true', scope: scopeId })}`} title="View GPS-verified stations">{scoped.filter((s) => s.verified).length} GPS-verified</Drill></> : undefined} icon="station">
         {canEdit && <button className="btn-primary" onClick={() => setCreating(true)}><Icon name="plus" className="h-4 w-4" />Add station</button>}
       </PageHeader>
       <div className="stack">
@@ -45,6 +56,7 @@ function Inner() {
         <div className="grid-cards lg:grid-cols-5">
           <div className="flex flex-col gap-3 lg:col-span-2">
             <div className="relative"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Find a station" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+            <FilterChips chips={chips} onClear={() => setParams({ verified: null, scope: null })} count={data ? list.length : undefined} noun="station" />
             <div className="thin-scroll flex max-h-[640px] flex-col gap-2.5 overflow-y-auto pr-1">
               {!data && <div className="card"><SkeletonRows /></div>}
               {data && !list.length && <div className="card"><Empty icon="station" title="No stations found" /></div>}
@@ -101,7 +113,7 @@ function CreateStation({ onClose, onDone }: { onClose: () => void; onDone: () =>
         <ErrorNote error={err} />
         <div className="grid-cards md:grid-cols-2">
           <div className="flex flex-col gap-4">
-            <Field label="Type"><select className="input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, parentId: '' })}><option value="DIVISION">Division</option><option value="POST">Police post</option><option value="SPECIAL_FORMATION">Special formation site</option></select></Field>
+            <div><span className="label">Type</span><ChoiceButtons value={f.type} onChange={(v) => setF({ ...f, type: v, parentId: '' })} options={[{ value: 'DIVISION', label: 'Division' }, { value: 'POST', label: 'Police post' }, { value: 'SPECIAL_FORMATION', label: 'Special formation site' }]} /></div>
             <div><span className="label">Under</span><NodeSelect nodes={nodes ?? []} types={parentTypes} value={f.parentId} onChange={(v) => setF({ ...f, parentId: v })} /></div>
             <Field label="Name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Asokoro Division" /></Field>
             <Field label="Official station code"><input className="input" value={f.officialCode} onChange={(e) => setF({ ...f, officialCode: e.target.value.toUpperCase() })} placeholder="e.g. FCT-ASOKORO-DIV" /></Field>

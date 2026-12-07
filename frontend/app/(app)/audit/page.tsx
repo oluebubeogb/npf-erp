@@ -1,7 +1,8 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Chip, Drill, FilterChips } from '@/components/Drill';
 import { useAuth } from '@/components/AuthProvider';
 import { Icon } from '@/components/Icon';
 import { Avatar, Empty, ErrorNote, PageHeader, SkeletonRows } from '@/components/ui';
@@ -18,7 +19,12 @@ function Inner() {
   const params = useSearchParams();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [action, setAction] = useState(params.get('action') ?? '');
-  const [flagged, setFlagged] = useState(false);
+  const router = useRouter();
+  const flagged = params.get('flagged') === 'true';
+  const setFlagged = (v: boolean) => { const p = new URLSearchParams(params.toString()); if (v) p.set('flagged', 'true'); else p.delete('flagged'); router.replace(`/audit${p.toString() ? `?${p}` : ''}`); };
+  const chips: Chip[] = [];
+  if (flagged) chips.push({ key: 'flagged', label: 'Flagged only', onRemove: () => setFlagged(false) });
+  if (action) chips.push({ key: 'action', label: `Action starts with “${action}”`, onRemove: () => setAction('') });
   const [err, setErr] = useState<string | null>(null);
   const [verify, setVerify] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +48,7 @@ function Inner() {
 
   return (
     <div>
-      <PageHeader title="Audit log" subtitle="Append-only. Entries cannot be edited or deleted." icon="audit">
+      <PageHeader title="Audit log" subtitle={rows ? <>Append-only · <Drill href="/audit" title="View all entries">{rows.length} entries</Drill> · <Drill href="/audit?flagged=true" title="View flagged entries">{rows.filter((r) => r.flagged).length} flagged</Drill></> : 'Append-only. Entries cannot be edited or deleted.'} icon="audit">
         {canVerify && <button className="btn-ghost" disabled={busy} onClick={runVerify}><Icon name="shield" className="h-4 w-4" />{busy ? 'Checking…' : 'Verify chain'}</button>}
       </PageHeader>
       <div className="stack">
@@ -50,6 +56,7 @@ function Inner() {
           <div className="relative sm:w-80"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Action starts with, e.g. auth." value={action} onChange={(e) => setAction(e.target.value)} /></div>
           <button onClick={() => setFlagged(!flagged)} className={`btn-sm btn self-start ${flagged ? 'bg-amber-100 text-royal' : 'bg-white text-gray-500 ring-1 ring-gray-200'}`}><Icon name="filter" className="h-3.5 w-3.5" />Flagged only</button>
         </div>
+        <FilterChips chips={chips} onClear={() => { setFlagged(false); setAction(''); }} count={rows?.length} noun="entry" />
         <ErrorNote error={err} />
         {verify && (
           <div className={`flex items-center gap-3 rounded-2xl p-4 animate-fade-up ${verify.ok ? 'bg-green-50 text-green-700' : 'alert-warn'}`}>

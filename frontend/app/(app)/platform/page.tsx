@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
+import { Combobox, ChoiceButtons } from '@/components/Combobox';
 import { Icon } from '@/components/Icon';
 import { Card, Empty, ErrorNote, Field, Notice, OrgNode, PageHeader, SkeletonRows, useApi } from '@/components/ui';
 import { api, fmtTime } from '@/lib/api';
@@ -70,7 +71,7 @@ export default function PlatformPage() {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3">
-                    <select className="input" value={zone.zoneId} onChange={(e) => setZone({ ...zone, zoneId: e.target.value })}><option value="">Select zone…</option>{(nodes.data ?? []).filter((n) => n.type === 'ZONE').map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select>
+                    <Combobox options={(nodes.data ?? []).filter((n) => n.type === 'ZONE').map((n) => ({ value: n.id, label: n.name, sub: n.code }))} value={zone.zoneId} onChange={(v) => setZone({ ...zone, zoneId: v })} placeholder="Search zones…" emptyText="No zone matches" ariaLabel="Zone" />
                     <textarea className="input min-h-[80px]" placeholder="Reason (at least 10 characters)" value={zone.reason} onChange={(e) => setZone({ ...zone, reason: e.target.value })} />
                     <label className="flex items-center gap-2 text-sm text-gray-600"><input type="checkbox" className="h-4 w-4 accent-[#0E0E80]" checked={zone.emergency} onChange={(e) => setZone({ ...zone, emergency: e.target.checked })} />Emergency entry (reason later, flagged for review)</label>
                     <button className={zone.emergency ? 'btn-urgent' : 'btn-primary'} disabled={!zone.zoneId || (!zone.emergency && zone.reason.length < 10)} onClick={() => act(() => api('/platform/zone-sessions', { method: 'POST', body: { zoneId: zone.zoneId, reason: zone.reason || undefined, emergency: zone.emergency } }), 'Entered zone. Zone admins notified.')}>Enter zone</button>

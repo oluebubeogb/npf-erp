@@ -35,7 +35,7 @@ function NavLinks({ items, path, onNavigate, unread }: { items: NavItem[]; path:
               {list.map((n) => {
                 const on = isActive(n.href, path);
                 return (
-                  <Link key={n.href} href={n.href} onClick={onNavigate} aria-current={on ? 'page' : undefined}
+                  <Link key={n.href} href={n.href === '/notifications' && unread > 0 ? '/notifications?unread=1' : n.href} onClick={onNavigate} aria-current={on ? 'page' : undefined}
                     className={`group flex min-h-[42px] items-center gap-3 rounded-xl px-2 text-[12.5px] font-medium transition duration-150 ${on ? 'bg-amber-100 text-royal shadow-sm' : 'text-white/65 hover:bg-white/[.06] hover:text-white'}`}>
                     <span className={`grid h-8 w-8 place-items-center rounded-lg transition ${on ? 'bg-white text-royal' : 'bg-white/[.06] text-white/45 group-hover:text-white/80'}`}><Icon name={n.icon} className="h-[17px] w-[17px]" /></span>
                     <span className="flex-1 truncate">{n.label}</span>
@@ -137,7 +137,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   {live && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 animate-live-dot rounded-full bg-green ring-2 ring-white" />}
                 </span>
               </span>
-              <Link href="/notifications" className={`icon-btn ${pathname.startsWith('/notifications') ? 'bg-amber-100 text-royal' : ''}`} data-tip={unread ? `${unread} unread alert${unread > 1 ? 's' : ''}` : 'Alerts'} aria-label="Alerts">
+              <Link href={unread > 0 ? '/notifications?unread=1' : '/notifications'} className={`icon-btn ${pathname.startsWith('/notifications') ? 'bg-amber-100 text-royal' : ''}`} data-tip={unread ? `${unread} unread alert${unread > 1 ? 's' : ''}` : 'Alerts'} aria-label="Alerts">
                 <Icon name="bell" />
                 {unread > 0 && <span className="absolute right-1 top-1 grid min-w-[18px] place-items-center rounded-full bg-yellow px-1 text-[10px] font-bold leading-[18px] text-ink ring-2 ring-white animate-scale-in">{unread > 99 ? '99+' : unread}</span>}
               </Link>

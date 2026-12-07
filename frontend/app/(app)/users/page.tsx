@@ -1,7 +1,9 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Chip, Drill, FilterChips } from '@/components/Drill';
+import { Combobox, ChoiceButtons } from '@/components/Combobox';
 import { Icon } from '@/components/Icon';
 import { useAuth } from '@/components/AuthProvider';
 import { Avatar, Empty, ErrorNote, Field, Modal, NodeSelect, Notice, OrgNode, PageHeader, SkeletonRows, useApi } from '@/components/ui';
@@ -23,14 +25,23 @@ function Inner() {
     setErr(null); setMsg(null);
     try { await api(path, { method: 'POST', body }); setMsg(ok); void reload(); } catch (e) { setErr((e as Error).message); }
   }
-  const rows = (data ?? []).filter((u) => !q || `${u.fullName} ${u.email} ${ROLE_LABEL[u.role]} ${u.scopeNode.name}`.toLowerCase().includes(q.toLowerCase()));
+  const router = useRouter();
+  const twofa = params.get('twofa') || '';
+  const statusParam = params.get('status') || '';
+  const setParams = (patch: Record<string, string | null>) => { const p = new URLSearchParams(params.toString()); Object.entries(patch).forEach(([k, v]) => { if (v) p.set(k, v); else p.delete(k); }); router.replace(`/users${p.toString() ? `?${p}` : ''}`); };
+  const rows = (data ?? []).filter((u) => (!q || `${u.fullName} ${u.email} ${ROLE_LABEL[u.role]} ${u.scopeNode.name}`.toLowerCase().includes(q.toLowerCase()))
+    && (!twofa || (twofa === 'on' ? u.totpEnabled : !u.totpEnabled)) && (!statusParam || (statusParam === 'disabled' ? !u.active : u.active)));
+  const chips: Chip[] = [];
+  if (twofa) chips.push({ key: 'twofa', label: twofa === 'on' ? 'With 2-step login' : 'Without 2-step login', onRemove: () => setParams({ twofa: null }) });
+  if (statusParam) chips.push({ key: 'status', label: statusParam === 'disabled' ? 'Disabled accounts' : 'Active accounts', onRemove: () => setParams({ status: null }) });
   return (
     <div>
-      <PageHeader title="Users" subtitle={data ? `${data.length} accounts · ${data.filter((u) => u.totpEnabled).length} with 2-step login` : undefined} icon="usercog">
+      <PageHeader title="Users" subtitle={data ? <><Drill href="/users" title="View all accounts">{data.length} accounts</Drill> · <Drill href="/users?twofa=on" title="View accounts with 2-step login">{data.filter((u) => u.totpEnabled).length} with 2-step login</Drill></> : undefined} icon="usercog">
         {me && me.role !== 'AUDITOR' && me.role !== 'UNIT_HEAD' && <button className="btn-primary" onClick={() => setCreating(true)}><Icon name="plus" className="h-4 w-4" />Add user</button>}
       </PageHeader>
       <div className="stack">
         <div className="relative sm:w-80"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Name, email, role or scope" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <FilterChips chips={chips} onClear={() => setParams({ twofa: null, status: null })} count={data ? rows.length : undefined} noun="account" />
         <ErrorNote error={error || err} />
         {msg && <Notice tone="ok">{msg}</Notice>}
         <div className="card rtable-wrap">
@@ -72,7 +83,7 @@ export default function UsersPage() { return <Suspense><Inner /></Suspense>; }
 function CreateUser({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { me } = useAuth();
   const { data: nodes } = useApi<OrgNode[]>('/hierarchy');
-  const { data: people } = useApi<Array<{ id: string; fullName: string; forceNumber: string; user: unknown }>>(me?.role === 'SUPER_ADMIN' ? null : '/personnel');
+  const { data: people } = useApi<Array<{ id: string; fullName: string; forceNumber: string; rank?: string; user: unknown; orgNode?: { name: string } }>>(me?.role === 'SUPER_ADMIN' ? null : '/personnel');
   const [f, setF] = useState({ email: '', fullName: '', role: 'OFFICER' as Role, scopeNodeId: '', password: '', personnelId: '' });
   const [err, setErr] = useState<string | null>(null);
   const roles = (Object.keys(ROLE_LABEL) as Role[]).filter((r) => me?.role === 'SUPER_ADMIN' || (RANK[r] > RANK[me!.role] && r !== 'AUDITOR'));
@@ -86,9 +97,9 @@ function CreateUser({ onClose, onDone }: { onClose: () => void; onDone: () => vo
       <div className="flex flex-col gap-4">
         <Field label="Full name"><input className="input" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
         <Field label="Email"><input className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-        <Field label="Role"><select className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></Field>
+        <div><span className="label">Role</span><Combobox options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} value={f.role} onChange={(v) => v && setF({ ...f, role: v as Role })} clearable={false} ariaLabel="Role" /></div>
         <Field label="Scope (position)"><NodeSelect nodes={nodes ?? []} value={f.scopeNodeId} onChange={(v) => setF({ ...f, scopeNodeId: v })} /></Field>
-        {people && <Field label="Link personnel record (optional)"><select className="input" value={f.personnelId} onChange={(e) => setF({ ...f, personnelId: e.target.value })}><option value="">None</option>{people.filter((p) => !p.user).map((p) => <option key={p.id} value={p.id}>{p.fullName} ({p.forceNumber})</option>)}</select></Field>}
+        {people && <div><span className="label">Link personnel record (optional)</span><Combobox options={people.filter((p) => !p.user).map((p) => ({ value: p.id, label: p.fullName, sub: [p.rank, p.forceNumber, p.orgNode?.name].filter(Boolean).join(' · ') }))} value={f.personnelId} onChange={(v) => setF({ ...f, personnelId: v })} placeholder="None" emptyText="No officer without an account matches" ariaLabel="Link personnel record" /></div>}
         <Field label="Temporary password (min 12)"><input className="input" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
         <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.email || !f.fullName || !f.scopeNodeId || f.password.length < 12} onClick={save}>Create user</button></div>
       </div>

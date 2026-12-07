@@ -71,7 +71,7 @@ export default function LoginPage() {
         <div className="relative animate-fade-up">
           <div className="mb-8 inline-flex flex-col items-center">
             <Logo size={112} className="drop-shadow-[0_8px_24px_rgba(0,0,0,.35)]" />
-            <div className="mt-2.5 whitespace-nowrap text-center text-[13px] font-semibold uppercase tracking-[.2em] text-yellow">Nigeria Police Force</div>
+            <div className="mt-4 whitespace-nowrap pl-[.2em] text-center text-[13px] font-semibold uppercase tracking-[.2em] text-yellow">Nigeria Police Force</div>
           </div>
           <h1 className="text-4xl font-semibold leading-tight tracking-tight">Station Emergency<br />Response Platform</h1>
           <p className="mt-4 max-w-md text-[14px] leading-relaxed text-white/65">Every alert routed to the right station, acknowledged in time, and escalated up the chain of command when it is not.</p>
@@ -84,7 +84,7 @@ export default function LoginPage() {
 
       <main className="flex flex-1 items-center justify-center p-5 sm:p-10">
         <div className={`w-full ${step === 'enrol' || step === 'codes' ? 'max-w-lg' : 'max-w-sm'} animate-fade-up`}>
-          <div className="mb-6 flex flex-col items-center lg:hidden"><Logo size={72} /><div className="mt-2 text-[11px] font-semibold uppercase tracking-[.18em] text-royal">Nigeria Police Force</div></div>
+          <div className="mb-6 flex flex-col items-center lg:hidden"><Logo size={72} /><div className="mt-3.5 pl-[.18em] text-[11px] font-semibold uppercase tracking-[.18em] text-royal">Nigeria Police Force</div></div>
           <h2 className="text-2xl font-semibold tracking-tight text-navy">{title}</h2>
           <p className="mb-6 mt-1 text-sm text-gray-500">
             {step === 'password' && 'Use your official account.'}

@@ -3,9 +3,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth, useLive } from '@/components/AuthProvider';
+import { Combobox } from '@/components/Combobox';
+import { IncidentList } from '@/components/IncidentList';
 import { Icon } from '@/components/Icon';
 import { MapView } from '@/components/MapView';
-import { Avatar, Empty, ErrorNote, Field, Modal, Notice, PageHeader, Priority, PRIORITY_LABEL, Skeleton, Status, STATUS_LABEL, Switch, useApi } from '@/components/ui';
+import { Avatar, Empty, ErrorNote, Field, Modal, Notice, OrgNode, PageHeader, Priority, PRIORITY_LABEL, Skeleton, Status, STATUS_LABEL, Switch, useApi } from '@/components/ui';
+import { Chip, Drill, FilterChips, qs } from '@/components/Drill';
 import { api, fmtAgo, fmtTime } from '@/lib/api';
 
 interface Incident {
@@ -39,8 +42,27 @@ function Board() {
   const { me } = useAuth();
   const params = useSearchParams();
   const router = useRouter();
-  const [showClosed, setShowClosed] = useState(params.get('closed') === '1');
-  const { data, error, reload, loading } = useApi<Incident[]>(showClosed ? '/incidents' : '/incidents?open=true');
+  const priority = params.get('priority') || '';
+  const statusParam = params.get('status') || '';
+  const scopeId = params.get('scope') || '';
+  const stationId = params.get('station') || '';
+  const escalatedParam = params.get('escalated') === 'true';
+  const ackedParam = params.get('acked') === 'true';
+  const urlClosed = params.get('closed') === '1' || TERMINAL.some((t) => statusParam.split(',').includes(t)) || ackedParam;
+  const [showClosedState, setShowClosed] = useState(params.get('closed') === '1');
+  const showClosed = showClosedState || urlClosed;
+  const nodes = useApi<OrgNode[]>('/hierarchy');
+  const stations = useApi<Array<{ id: string; name: string }>>('/stations');
+  const apiPath = useMemo(() => {
+    const p = new URLSearchParams();
+    if (!showClosed) p.set('open', 'true');
+    if (priority) p.set('priority', priority);
+    if (scopeId) p.set('scope', scopeId);
+    if (stationId) p.set('station', stationId);
+    if (ackedParam) p.set('acked', 'true');
+    return `/incidents${p.toString() ? `?${p}` : ''}`;
+  }, [showClosed, priority, scopeId, stationId, ackedParam]);
+  const { data, error, reload, loading } = useApi<Incident[]>(apiPath);
   const [creating, setCreating] = useState(params.get('new') === '1');
   const [q, setQ] = useState('');
   const filter = params.get('filter') || '';
@@ -48,65 +70,88 @@ function Board() {
   const selected = params.get('id');
   useLive(reload, ['incident.updated', 'incident.escalated', 'notification']);
   const setParam = (k: string, v: string | null) => { const p = new URLSearchParams(params.toString()); if (v) p.set(k, v); else p.delete(k); router.replace(`/incidents${p.toString() ? `?${p}` : ''}`); };
+  const removeParams = (keys: string[]) => { const p = new URLSearchParams(params.toString()); keys.forEach((k) => p.delete(k)); router.replace(`/incidents${p.toString() ? `?${p}` : ''}`); };
   const select = (id: string | null) => setParam('id', id);
-  const list = useMemo(() => (data ?? []).filter((i) => (!filter || FILTERS[filter]?.fn(i) !== false) && (!category || i.category.toLowerCase() === category.toLowerCase())
-    && (!q || `${i.ref} ${i.category} ${i.address ?? ''} ${i.ownerStation?.name ?? ''}`.toLowerCase().includes(q.toLowerCase()))), [data, filter, category, q]);
+  const statusSet = statusParam && statusParam !== 'open' ? statusParam.split(',').filter(Boolean) : null;
+  const base = useMemo(() => (data ?? []).filter((i) => (!filter || FILTERS[filter]?.fn(i) !== false) && (!category || i.category.toLowerCase() === category.toLowerCase())
+    && (!escalatedParam || i.escalationLevel > 0)
+    && (!q || `${i.ref} ${i.category} ${i.address ?? ''} ${i.ownerStation?.name ?? ''}`.toLowerCase().includes(q.toLowerCase()))), [data, filter, category, q, statusParam, escalatedParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => base.filter((i) => !statusSet || statusSet.includes(i.status)), [base, statusParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sort = params.get('sort') || 'newest';
+  const sorted = useMemo(() => {
+    const t = (x: Incident) => new Date(x.createdAt).getTime();
+    const pr = (x: Incident) => ['P1', 'P2', 'P3', 'P4'].indexOf(x.priority);
+    const arr = list.slice();
+    if (sort === 'oldest') arr.sort((a, b) => t(a) - t(b));
+    else if (sort === 'priority') arr.sort((a, b) => pr(a) - pr(b) || t(b) - t(a));
+    else if (sort === 'escalation') arr.sort((a, b) => b.escalationLevel - a.escalationLevel || pr(a) - pr(b) || t(a) - t(b));
+    else arr.sort((a, b) => t(b) - t(a));
+    return arr;
+  }, [list, sort]);
+  const GROUPS = [...COLUMNS, ...(showClosed ? [{ title: 'Closed', hint: 'Closed and other outcomes', statuses: TERMINAL, icon: 'audit' }] : [])];
+  const groupKey = (g: { statuses: string[] }) => g.statuses.join(',');
+  const setGroup = (key: string | null) => {
+    const p = new URLSearchParams(params.toString());
+    if (key) p.set('status', key); else p.delete('status');
+    router.replace(`/incidents${p.toString() ? `?${p}` : ''}`);
+  };
+  const chips: Chip[] = [];
+  if (priority) chips.push({ key: 'priority', label: PRIORITY_LABEL[priority] ?? priority.split(',').join(' / '), onRemove: () => removeParams(['priority']) });
+  if (statusParam === 'open') chips.push({ key: 'status-open', label: 'Open', onRemove: () => removeParams(['status']) });
+  if (statusSet) { const g = [...COLUMNS, { title: 'Closed', statuses: TERMINAL }].find((c) => c.statuses.join(',') === statusParam); chips.push({ key: 'status', label: g ? g.title : statusSet.map((x) => STATUS_LABEL[x] ?? x).join(', '), onRemove: () => removeParams(['status']) }); }
+  if (filter && FILTERS[filter]) chips.push({ key: 'filter', label: FILTERS[filter].label, onRemove: () => removeParams(['filter']) });
+  if (category) chips.push({ key: 'category', label: `Category: ${category}`, onRemove: () => removeParams(['category']) });
+  if (escalatedParam) chips.push({ key: 'escalated', label: 'Escalated', onRemove: () => removeParams(['escalated']) });
+  if (ackedParam) chips.push({ key: 'acked', label: 'Acknowledged · routed in last 7 days', onRemove: () => removeParams(['acked']) });
+  if (scopeId) chips.push({ key: 'scope', label: `Area: ${nodes.data?.find((n) => n.id === scopeId)?.name ?? 'selected command'}`, onRemove: () => removeParams(['scope']) });
+  if (stationId) chips.push({ key: 'station', label: `Station: ${stations.data?.find((n) => n.id === stationId)?.name ?? list.find((i) => i.ownerStationId === stationId)?.ownerStation?.name ?? 'selected station'}`, onRemove: () => removeParams(['station']) });
   const canCreate = me && me.role !== 'AUDITOR';
 
   return (
     <div>
       <PageHeader title="Incidents" subtitle="Live board. Updates arrive automatically." icon="siren">
-        <Switch checked={showClosed} onChange={(v) => { setShowClosed(v); setParam('closed', v ? '1' : null); }} label="Show closed" />
+        <Switch checked={showClosed} onChange={(v) => {
+          setShowClosed(v);
+          const p = new URLSearchParams(params.toString());
+          if (v) p.set('closed', '1');
+          else { p.delete('closed'); p.delete('acked'); if (statusParam && TERMINAL.some((t) => statusParam.split(',').includes(t))) p.delete('status'); }
+          router.replace(`/incidents${p.toString() ? `?${p}` : ''}`);
+        }} label="Show closed" />
         {canCreate && <button className="btn-urgent" onClick={() => setCreating(true)}><Icon name="plus" className="h-4 w-4" />New alert</button>}
       </PageHeader>
       <div className="stack">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative md:w-72"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Filter by ref, place, station…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <div className="thin-scroll -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-            <button onClick={() => { setParam('filter', null); }} className={`btn-sm btn shrink-0 ${!filter ? 'bg-amber-100 text-royal' : 'bg-white text-gray-500 ring-1 ring-gray-200 hover:text-navy'}`}>All</button>
-            {Object.entries(FILTERS).map(([k, f]) => <button key={k} onClick={() => setParam('filter', filter === k ? null : k)} className={`btn-sm btn shrink-0 ${filter === k ? 'bg-amber-100 text-royal' : 'bg-white text-gray-500 ring-1 ring-gray-200 hover:text-navy'}`}>{f.label}</button>)}
-            {category && <button onClick={() => setParam('category', null)} className="btn-sm btn shrink-0 bg-amber-100 text-royal">{category}<Icon name="x" className="h-3.5 w-3.5" /></button>}
+          <div className="ml-auto flex items-center gap-2">
+            <span className="hidden text-xs text-gray-500 sm:inline">Sort</span>
+            <Combobox className="w-44" clearable={false} value={sort} onChange={(v) => setParam('sort', v === 'newest' ? null : v)} ariaLabel="Sort incidents"
+              options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'priority', label: 'Priority (P1 first)' }, { value: 'escalation', label: 'Most escalated' }]} />
           </div>
         </div>
+        <div className="thin-scroll -mx-1 flex gap-1.5 overflow-x-auto rounded-2xl px-1 pb-1" role="tablist" aria-label="Status groups">
+          <div className="inline-flex shrink-0 gap-1 rounded-2xl bg-gray-100 p-1">
+            <button type="button" role="tab" aria-selected={!statusParam} onClick={() => setGroup(null)} className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition ${!statusParam ? 'bg-white text-navy shadow-sm' : 'text-gray-500 hover:text-navy'}`}>All<span className={`rounded-full px-1.5 text-[11px] tabular-nums ${!statusParam ? 'bg-amber-100 text-royal' : 'bg-white/70 text-gray-500'}`}>{base.length}</span></button>
+            {GROUPS.map((g) => {
+              const key = groupKey(g);
+              const n = base.filter((i) => g.statuses.includes(i.status)).length;
+              const on = statusParam === key;
+              return (
+                <button key={g.title} type="button" role="tab" aria-selected={on} title={g.hint} onClick={() => setGroup(on ? null : key)} className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition ${on ? 'bg-white text-navy shadow-sm' : 'text-gray-500 hover:text-navy'}`}>
+                  {g.title}<span className={`rounded-full px-1.5 text-[11px] tabular-nums ${on ? 'bg-navy text-yellow' : 'bg-white/70 text-gray-500'}`}>{n}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="ml-1 inline-flex shrink-0 items-center gap-1.5">
+            {Object.entries(FILTERS).filter(([k]) => k === 'escalated' || k === 'p1').map(([k, f]) => (
+              <button key={k} type="button" onClick={() => setParam('filter', filter === k ? null : k)} className={`btn-sm btn shrink-0 ${filter === k ? 'bg-amber-100 text-royal' : 'bg-white text-gray-500 ring-1 ring-gray-200 hover:text-navy'}`}>{f.label}</button>
+            ))}
+          </div>
+        </div>
+        <FilterChips chips={chips} onClear={() => removeParams(['priority', 'status', 'filter', 'category', 'escalated', 'acked', 'scope', 'station'])} count={data ? list.length : undefined} noun="incident" />
         <ErrorNote error={error} />
-        <div className="grid-cards md:grid-cols-2 xl:grid-cols-4">
-          {COLUMNS.map((c) => {
-            const items = list.filter((i) => c.statuses.includes(i.status));
-            return (
-              <div key={c.title} className="flex min-h-[160px] flex-col rounded-2xl bg-gray-100/70 p-3">
-                <div className="mb-3 flex items-center gap-2 px-1">
-                  <span className="icon-tile h-7 w-7 bg-white"><Icon name={c.icon} className="h-3.5 w-3.5" /></span>
-                  <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-navy">{c.title}</div><div className="text-[11px] text-gray-500">{c.hint}</div></div>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-gray-600">{items.length}</span>
-                </div>
-                <div className="flex flex-col gap-2.5">
-                  {loading && !data && [0, 1].map((k) => <Skeleton key={k} className="h-24 rounded-xl" />)}
-                  {items.map((i) => (
-                    <button key={i.id} onClick={() => select(i.id)}
-                      className={`card-hover rounded-xl border bg-white p-3.5 text-left shadow-card animate-fade-up ${i.priority === 'P1' ? 'border-l-4 border-gray-200 border-l-navy' : 'border-gray-200'} ${selected === i.id ? 'ring-2 ring-royal' : ''}`}>
-                      <div className="flex items-center gap-2"><Priority p={i.priority} /><span className="text-xs font-semibold text-gray-500">{i.ref}</span><span className="ml-auto text-[11px] text-gray-400">{fmtAgo(i.createdAt)}</span></div>
-                      <div className="mt-1.5 font-semibold text-navy">{i.category}</div>
-                      {i.address && <div className="mt-0.5 flex items-center gap-1 truncate text-xs text-gray-500"><Icon name="pin" className="h-3 w-3 shrink-0" />{i.address}</div>}
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5"><Status s={i.status} />{i.ownerStation && <span className="chip-gray">{i.ownerStation.name}</span>}{i.escalationLevel > 0 && <span className="chip-navy"><Icon name="escalation" className="h-3 w-3" />Level {i.escalationLevel}</span>}</div>
-                    </button>
-                  ))}
-                  {data && !items.length && <div className="rounded-xl border border-dashed border-gray-300 px-3 py-6 text-center text-xs text-gray-400">Nothing here</div>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {showClosed && (
-          <div className="card rtable-wrap">
-            <h2 className="card-title mb-3 hidden md:block">Closed and other outcomes</h2>
-            {!list.some((i) => TERMINAL.includes(i.status)) ? <Empty icon="audit" title="No closed incidents" /> : (
-              <table className="table rtable"><thead><tr><th>Ref</th><th>Priority</th><th>Category</th><th>Outcome</th><th>Code</th><th>Received</th></tr></thead>
-                <tbody>{list.filter((i) => TERMINAL.includes(i.status)).map((i) => (
-                  <tr key={i.id} className="cursor-pointer" onClick={() => select(i.id)}><td data-label="Ref" className="font-medium text-navy">{i.ref}</td><td data-label="Priority"><Priority p={i.priority} /></td><td data-label="Category">{i.category}</td><td data-label="Outcome"><Status s={i.status} /></td><td data-label="Code">{i.outcomeCode ?? '—'}</td><td data-label="Received">{fmtTime(i.createdAt)}</td></tr>
-                ))}</tbody></table>
-            )}
-          </div>
-        )}
+        <IncidentList items={sorted} loading={loading} onOpen={(id) => select(id)} selectedId={selected}
+          resetKey={[priority, statusParam, filter, category, escalatedParam, ackedParam, scopeId, stationId, q, sort].join('|')} />
       </div>
       {creating && <CreateIncident onClose={() => { setCreating(false); setParam('new', null); }} onCreated={(id) => { setCreating(false); void reload(); select(id); }} />}
       {selected && <IncidentDetail id={selected} onClose={() => select(null)} onChanged={reload} canRoute={!!me && ROUTERS.includes(me.role)} canSupervise={!!me && SUPERVISORS.includes(me.role)} />}
@@ -131,7 +176,7 @@ function CreateIncident({ onClose, onCreated }: { onClose: () => void; onCreated
         <ErrorNote error={error} />
         <div className="grid-cards md:grid-cols-2">
           <div className="flex flex-col gap-4">
-            <Field label="Category"><select className="input" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <div><span className="label">Category</span><Combobox allowCustom options={CATEGORIES.map((c) => ({ value: c, label: c }))} value={f.category} onChange={(v) => setF({ ...f, category: v })} placeholder="Choose or type a category" ariaLabel="Category" /></div>
             <div><span className="label">Priority</span>
               <div className="grid grid-cols-4 gap-2">{['P1', 'P2', 'P3', 'P4'].map((p) => (
                 <button type="button" key={p} onClick={() => setF({ ...f, priority: p })} className={`btn border ${f.priority === p ? (p === 'P1' ? 'border-navy bg-navy text-yellow' : 'border-royal bg-amber-100 text-royal') : 'border-gray-200 bg-white text-gray-500'}`}>{p}</button>
@@ -172,7 +217,6 @@ function IncidentDetail({ id, onClose, onChanged, canRoute, canSupervise }: { id
   const [reason, setReason] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [people, setPeople] = useState<Array<{ id: string; fullName: string; rank: string; onDuty: boolean; orgNode: { name: string } }>>([]);
   const [pick, setPick] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [outcome, setOutcome] = useState('');
@@ -181,7 +225,6 @@ function IncidentDetail({ id, onClose, onChanged, canRoute, canSupervise }: { id
   useLive(() => { void reload(); }, ['incident.updated', 'incident.escalated']);
   const loadCands = useCallback(async () => { try { setCands(await api<Candidate[]>(`/incidents/${id}/suggestions`)); } catch { setCands([]); } }, [id]);
   useEffect(() => { if (inc && canRoute && ['RECEIVED', 'UNDER_TRIAGE', 'AWAITING_ACK'].includes(inc.status)) void loadCands(); }, [inc?.status, canRoute, loadCands]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (inc?.ownerStationId && canSupervise) api('/personnel').then(setPeople).catch(() => setPeople([])); }, [inc?.ownerStationId, canSupervise]);
 
   async function act(fn: () => Promise<unknown>, ok: string) {
     setErr(null); setMsg(null);
@@ -232,16 +275,8 @@ function IncidentDetail({ id, onClose, onChanged, canRoute, canSupervise }: { id
             {canSupervise && ['ACKNOWLEDGED', 'ASSIGNED', 'EN_ROUTE', 'ON_SCENE'].includes(inc.status) && (
               <div className={box}>
                 <div className="mb-2 font-semibold text-navy">Assign officers</div>
-                <div className="thin-scroll max-h-44 overflow-y-auto">
-                  {people.map((p) => (
-                    <label key={p.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-gray-50">
-                      <input type="checkbox" className="h-4 w-4 accent-[#0E0E80]" checked={pick.includes(p.id)} onChange={(e) => setPick(e.target.checked ? [...pick, p.id] : pick.filter((x) => x !== p.id))} />
-                      <Avatar name={p.fullName} className="h-7 w-7 text-[10px]" />
-                      <span className="min-w-0 flex-1 truncate">{p.rank} {p.fullName} <span className="text-xs text-gray-400">{p.orgNode.name}</span></span>
-                      {p.onDuty ? <span className="chip-green">On duty</span> : <span className="chip-gray">Off</span>}
-                    </label>
-                  ))}
-                </div>
+                <Combobox multiple lookup="officer" lookupParams={{ incidentId: id }} limit={30} values={pick} onValuesChange={setPick} value="" onChange={() => {}}
+                  placeholder="Type a name, rank, force number or unit…" emptyText="No officer matches" ariaLabel="Assign officers" />
                 <button className="btn-primary mt-2" disabled={!pick.length} onClick={() => act(async () => { const r = await api<{ warnings: string[] }>(`/incidents/${id}/assign`, { method: 'POST', body: { personnelIds: pick } }); setPick([]); if (r.warnings.length) throw new Error('Assigned with warnings: ' + r.warnings.join('; ')); }, 'Assigned')}>Assign {pick.length || ''}</button>
               </div>
             )}
@@ -270,9 +305,7 @@ function IncidentDetail({ id, onClose, onChanged, canRoute, canSupervise }: { id
                   <input className="input w-40" placeholder="Outcome code" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
                   <button className="btn-success" disabled={!outcome} onClick={() => act(() => api(`/incidents/${id}/status`, { method: 'POST', body: { status: 'CLOSED', outcomeCode: outcome } }), 'Closed')}>Close</button>
                 </>)}
-                <select className="input w-auto" value="" onChange={(e) => { const s = e.target.value; if (s) setAsk({ title: `Mark as ${STATUS_LABEL[s].toLowerCase()}`, cta: 'Confirm', ok: 'Updated', run: (r) => api(`/incidents/${id}/status`, { method: 'POST', body: { status: s, reason: r } }) }); }}>
-                  <option value="">Other outcome…</option>{['DUPLICATE', 'CANCELLED', 'FALSE_REPORT', 'UNABLE_TO_RESPOND'].map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-                </select>
+                <Combobox className="w-48" clearable={false} options={['DUPLICATE', 'CANCELLED', 'FALSE_REPORT', 'UNABLE_TO_RESPOND'].map((s) => ({ value: s, label: STATUS_LABEL[s] }))} value="" onChange={(s) => { if (s) setAsk({ title: `Mark as ${STATUS_LABEL[s].toLowerCase()}`, cta: 'Confirm', ok: 'Updated', run: (r) => api(`/incidents/${id}/status`, { method: 'POST', body: { status: s, reason: r } }) }); }} placeholder="Other outcome…" ariaLabel="Other outcome" />
               </div>
             )}
             {terminal && canSupervise && <button className="btn-ghost self-start" onClick={() => setAsk({ title: 'Reopen incident', cta: 'Reopen', ok: 'Reopened', run: (r) => api(`/incidents/${id}/status`, { method: 'POST', body: { status: 'ACKNOWLEDGED', reason: r } }) })}><Icon name="refresh" className="h-4 w-4" />Reopen</button>}

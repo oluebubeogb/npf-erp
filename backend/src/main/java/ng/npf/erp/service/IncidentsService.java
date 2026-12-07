@@ -65,13 +65,43 @@ public class IncidentsService {
     return inc;
   }
 
+  public record ListFilter(String priority, String category, UUID station, UUID scopeNode, boolean escalated, boolean acked) {}
+
   public List<Map<String, Object>> list(AuthUser u, String status, boolean open) {
+    return list(u, status, open, new ListFilter(null, null, null, null, false, false));
+  }
+
+  public List<Map<String, Object>> list(AuthUser u, String status, boolean open, ListFilter f) {
     var access = scope.accessFor(u);
     scope.operational(access);
     String q = "select i from Incident i where (i.scopePath like :pat or i.id in (select a.incidentId from Assignment a where a.personnelId in (select p.id from Personnel p where p.userId = :uid)))";
-    if (status != null) q += " and i.status = :status"; else if (open) q += " and i.status in :open";
-    var query = em.createQuery(q + " order by i.createdAt desc", Incident.class).setParameter("pat", scope.likes(access)[0]).setParameter("uid", u.id()).setMaxResults(300);
-    if (status != null) query.setParameter("status", status); else if (open) query.setParameter("open", OPEN);
+    if (status != null) q += " and i.status in :statusList"; else if (open) q += " and i.status in :open";
+    if (f.priority() != null && !f.priority().isBlank()) q += " and i.priority in :priorityList";
+    if (f.category() != null && !f.category().isBlank()) q += " and lower(i.category) = lower(:category)";
+    if (f.station() != null) q += " and i.ownerStationId = :station";
+    if (f.escalated()) q += " and i.escalationLevel > 0";
+    if (f.acked()) q += " and i.acknowledgedAt is not null and i.routedAt >= :weekAgo";
+    String scopePat = null;
+    if (f.scopeNode() != null) {
+      // Narrow to a command, but only inside what the user may see.
+      OrgNode n = nodes.findById(f.scopeNode()).orElse(null);
+      scopePat = n == null ? "#none#" : n.path + "%";
+      if (!access.all() && n != null && access.paths().stream().noneMatch(p -> n.path.startsWith(p) || p.startsWith(n.path))) scopePat = "#none#";
+      q += " and i.scopePath like :scopePat";
+    }
+    var query = em.createQuery(q + " order by i.createdAt desc", Incident.class).setParameter("pat", scope.likes(access)[0]).setParameter("uid", u.id()).setMaxResults(1000);
+    if (status != null) {
+      List<String> wanted = Arrays.stream(status.split(",")).map(String::trim).filter(x -> !x.isEmpty()).map(x -> x.toUpperCase(Locale.ROOT)).toList();
+      query.setParameter("statusList", wanted.isEmpty() ? List.of("#none#") : wanted);
+    } else if (open) query.setParameter("open", OPEN);
+    if (f.priority() != null && !f.priority().isBlank()) {
+      List<String> pr = Arrays.stream(f.priority().split(",")).map(String::trim).filter(x -> !x.isEmpty()).map(x -> x.toUpperCase(Locale.ROOT)).toList();
+      query.setParameter("priorityList", pr.isEmpty() ? List.of("#none#") : pr);
+    }
+    if (f.category() != null && !f.category().isBlank()) query.setParameter("category", f.category());
+    if (f.station() != null) query.setParameter("station", f.station());
+    if (f.acked()) query.setParameter("weekAgo", Instant.now().minus(java.time.Duration.ofDays(7)));
+    if (scopePat != null) query.setParameter("scopePat", scopePat);
     List<Incident> rows = query.getResultList();
     return decorate(rows, false);
   }

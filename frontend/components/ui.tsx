@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import { Icon } from './Icon';
+import { Combobox } from './Combobox';
 
 export const PRIORITY_STYLE: Record<string, string> = { P1: 'chip-navy', P2: 'chip-amber', P3: 'chip-blue', P4: 'chip-gray' };
 export const PRIORITY_LABEL: Record<string, string> = { P1: 'P1 · Life at risk', P2: 'P2 · Urgent', P3: 'P3 · Standard', P4: 'P4 · Routine' };
@@ -61,18 +63,20 @@ export function Card({ title, icon, actions, children, className = '', pad = tru
   );
 }
 
-export function Stat({ label, value, icon, tone, hint }: { label: string; value: React.ReactNode; icon: string; tone?: 'alert' | 'ok' | 'blue'; hint?: string }) {
+export function Stat({ label, value, icon, tone, hint, href }: { label: string; value: React.ReactNode; icon: string; tone?: 'alert' | 'ok' | 'blue'; hint?: string; href?: string }) {
   const tile = tone === 'alert' ? 'bg-navy text-yellow' : tone === 'ok' ? 'bg-green-50 text-green' : tone === 'blue' ? 'bg-royal-50 text-royal' : 'bg-gray-100 text-gray-500';
-  return (
-    <div className={`card card-hover flex items-center gap-4 !p-4 ${tone === 'alert' ? 'ring-1 ring-amber-200' : ''}`}>
+  const cls = `card card-hover flex items-center gap-4 !p-4 ${tone === 'alert' ? 'ring-1 ring-amber-200' : ''}`;
+  const body = (<>
       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${tile}`}><Icon name={icon} className="h-5 w-5" /></span>
       <div className="min-w-0">
         <div className="truncate text-xs font-medium text-gray-500">{label}</div>
         <div className="text-2xl font-semibold tabular-nums tracking-tight text-navy">{value}</div>
         {hint && <div className="truncate text-[11px] text-gray-400">{hint}</div>}
       </div>
-    </div>
-  );
+      {href && <Icon name="chevronRight" className="ml-auto h-4 w-4 shrink-0 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-royal" />}
+    </>);
+  if (href) return <Link href={href} className={`group ${cls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal focus-visible:ring-offset-2`} aria-label={`${label}: view records`}>{body}</Link>;
+  return <div className={cls}>{body}</div>;
 }
 
 export function Skeleton({ className = 'h-4 w-full' }: { className?: string }) { return <div className={`skeleton ${className}`} />; }
@@ -161,13 +165,9 @@ export const TYPE_LABEL: Record<string, string> = {
   DIVISION: 'Division', POST: 'Police post', UNIT: 'Unit', SPECIAL_FORMATION: 'Special formation',
 };
 export function NodeSelect({ nodes, value, onChange, types, placeholder }: { nodes: OrgNode[]; value: string; onChange: (v: string) => void; types?: string[]; placeholder?: string }) {
-  const list = nodes.filter((n) => !types || types.includes(n.type)).sort((a, b) => a.path.localeCompare(b.path));
-  return (
-    <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{placeholder || 'Select…'}</option>
-      {list.map((n) => <option key={n.id} value={n.id}>{'\u00A0'.repeat(n.depth * 2)}{n.name} ({TYPE_LABEL[n.type]})</option>)}
-    </select>
-  );
+  const options = nodes.filter((n) => !types || types.includes(n.type)).sort((a, b) => a.path.localeCompare(b.path))
+    .map((n) => ({ value: n.id, label: n.name, sub: [TYPE_LABEL[n.type], n.code].filter(Boolean).join(' · ') }));
+  return <Combobox options={options} value={value} onChange={onChange} placeholder={placeholder || 'Select…'} emptyText="No command or unit matches" limit={40} />;
 }
 
 export function initials(name: string) { return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase(); }
