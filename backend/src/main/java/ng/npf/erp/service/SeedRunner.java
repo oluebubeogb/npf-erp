@@ -32,12 +32,12 @@ public class SeedRunner implements ApplicationRunner {
   private static final Logger log = LoggerFactory.getLogger("Seed");
   private final OrgNodeRepo nodes; private final StationRepo stations; private final UserRepo users; private final PersonnelRepo personnel; private final ShiftRepo shifts;
   private final RuleRepo rules; private final PlatformService platform; private final AuditService audit; private final PasswordEncoder encoder; private final Crypto crypto;
-  private final JdbcTemplate jdbc; private final Env env;
+  private final JdbcTemplate jdbc; private final Env env; private final PilotIncidentSeed pilotIncidents;
 
   public SeedRunner(OrgNodeRepo nodes, StationRepo stations, UserRepo users, PersonnelRepo personnel, ShiftRepo shifts, RuleRepo rules, PlatformService platform,
-                    AuditService audit, PasswordEncoder encoder, Crypto crypto, JdbcTemplate jdbc, Env env) {
+                    AuditService audit, PasswordEncoder encoder, Crypto crypto, JdbcTemplate jdbc, Env env, PilotIncidentSeed pilotIncidents) {
     this.nodes = nodes; this.stations = stations; this.users = users; this.personnel = personnel; this.shifts = shifts; this.rules = rules; this.platform = platform;
-    this.audit = audit; this.encoder = encoder; this.crypto = crypto; this.jdbc = jdbc; this.env = env;
+    this.audit = audit; this.encoder = encoder; this.crypto = crypto; this.jdbc = jdbc; this.env = env; this.pilotIncidents = pilotIncidents;
   }
 
   private OrgNode node(String code, String type, String name, OrgNode parent) {
@@ -168,6 +168,7 @@ public class SeedRunner implements ApplicationRunner {
       }
     }
     log.info("Pilot accounts ready (password from SEED_USER_PASSWORD). Set SEED_PILOT_DATA=false once real accounts exist.");
+    pilotIncidents.seed(Env.opt("SEED_EMAIL_DOMAIN", "beuden.com.ng"));
   }
 
   private AppUser mk(String email, String name, String role, UUID scope, String hash) {

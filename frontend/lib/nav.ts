@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { href: '/audit', label: 'Audit log', icon: 'audit', roles: ['SUPER_ADMIN', 'AUDITOR', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO'], keywords: 'logs trail history tamper verify chain', group: 'Oversight' },
   { href: '/security', label: 'Security', icon: 'lock', keywords: '2fa two factor two-step authenticator otp recovery codes backup codes password settings', group: 'Account' },
   { href: '/session', label: 'My device', icon: 'device', keywords: 'session device phone signed in one device', group: 'Account' },
+  { href: '/docs', label: 'User guide', icon: 'book', keywords: 'docs documentation help guide manual how to faq support', group: 'Account' },
 ];
 
 export const visibleNav = (role: Role) => NAV.filter((n) => !n.roles || n.roles.includes(role));

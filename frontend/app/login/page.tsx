@@ -68,9 +68,11 @@ export default function LoginPage() {
     <div className="flex min-h-[100dvh] bg-gray-50">
       <aside className="relative hidden w-[44%] max-w-[620px] flex-col justify-between overflow-hidden bg-navy p-12 text-white lg:flex">
         <div className="absolute inset-0 bg-[radial-gradient(90%_70%_at_10%_0%,#20266B_0%,transparent_60%),radial-gradient(70%_60%_at_100%_100%,#0E0E80_0%,transparent_60%)]" />
-        <div className="relative flex items-center gap-3 text-sm font-semibold uppercase tracking-[.18em] text-yellow">Nigeria Police Force</div>
         <div className="relative animate-fade-up">
-          <Logo size={112} className="mb-8 drop-shadow-[0_8px_24px_rgba(0,0,0,.35)]" />
+          <div className="mb-8 inline-flex flex-col items-center">
+            <Logo size={112} className="drop-shadow-[0_8px_24px_rgba(0,0,0,.35)]" />
+            <div className="mt-2.5 whitespace-nowrap text-center text-[13px] font-semibold uppercase tracking-[.2em] text-yellow">Nigeria Police Force</div>
+          </div>
           <h1 className="text-4xl font-semibold leading-tight tracking-tight">Station Emergency<br />Response Platform</h1>
           <p className="mt-4 max-w-md text-[14px] leading-relaxed text-white/65">Every alert routed to the right station, acknowledged in time, and escalated up the chain of command when it is not.</p>
         </div>
@@ -82,7 +84,7 @@ export default function LoginPage() {
 
       <main className="flex flex-1 items-center justify-center p-5 sm:p-10">
         <div className={`w-full ${step === 'enrol' || step === 'codes' ? 'max-w-lg' : 'max-w-sm'} animate-fade-up`}>
-          <div className="mb-8 flex items-center gap-3 lg:hidden"><Logo size={52} /><div><div className="text-[11px] font-semibold uppercase tracking-[.16em] text-royal">Nigeria Police Force</div><div className="text-base font-semibold text-navy">Emergency Response</div></div></div>
+          <div className="mb-6 flex flex-col items-center lg:hidden"><Logo size={72} /><div className="mt-2 text-[11px] font-semibold uppercase tracking-[.18em] text-royal">Nigeria Police Force</div></div>
           <h2 className="text-2xl font-semibold tracking-tight text-navy">{title}</h2>
           <p className="mb-6 mt-1 text-sm text-gray-500">
             {step === 'password' && 'Use your official account.'}

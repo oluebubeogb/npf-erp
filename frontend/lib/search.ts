@@ -3,6 +3,7 @@
  * The server does the record search (scope-checked, pg_trgm); this file expands the query and ranks pages and actions.
  */
 import type { Role } from './api';
+import { visibleDocs } from './docs';
 import { visibleNav } from './nav';
 
 export const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -77,6 +78,7 @@ const CONCEPTS: Concept[] = [
   { words: ['mode', 'access', 'direct', 'audited', 'enter zone', 'zone entry', 'attribution'], pages: ['/platform'] },
   { words: ['alerts', 'notifications', 'notification', 'bell', 'inbox'], pages: ['/notifications'] },
   { words: ['dashboard', 'home', 'overview', 'summary'], pages: ['/'] },
+  { words: ['docs', 'documentation', 'help', 'guide', 'manual', 'how to', 'faq', 'support', 'tutorial'], pages: ['/docs'] },
   // Nigerian place names and nicknames
   { words: ['abj', 'abuja', 'fct', 'federal capital'], terms: ['abuja', 'fct'] },
   { words: ['eko', 'lasgidi', 'lagos', 'gidi'], terms: ['lagos'] },
@@ -165,6 +167,11 @@ export function rankPages(query: string, role: Role, ex: Expansion): PageHit[] {
     if (a.href.includes('filter=unacked') && ex.intents.includes('unacked')) s = Math.max(s, 0.9);
     if (a.href.includes('filter=escalated') && ex.intents.includes('escalated')) s = Math.max(s, 0.9);
     if (s >= 0.6) hits.push({ kind: 'action', href: a.href, label: a.label, icon: a.icon, score: s, run: a.run });
+  }
+  // User guide sections (role-aware), linked by anchor.
+  for (const d of visibleDocs(role)) {
+    const s = Math.max(fuzzy(q, d.title), fuzzy(q, d.keywords) * 0.85);
+    if (s >= 0.6) hits.push({ kind: 'page', href: `/docs#${d.id}`, label: `Guide: ${d.title}`, icon: 'book', score: s * 0.95 });
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, 7);
 }

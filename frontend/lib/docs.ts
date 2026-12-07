@@ -1,0 +1,124 @@
+import type { Role } from './api';
+
+export interface DocSection {
+  id: string; title: string; icon: string; summary: string; roles?: Role[];
+  blocks: Array<{ heading?: string; text?: string; steps?: string[]; tips?: string[]; link?: { href: string; label: string } }>;
+  keywords: string;
+}
+
+const ADMINS: Role[] = ['SUPER_ADMIN', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO'];
+
+export const DOCS: DocSection[] = [
+  {
+    id: 'getting-started', title: 'Getting started and signing in', icon: 'overview', summary: 'Sign in with your official email and password.', keywords: 'start login sign in email password first time',
+    blocks: [
+      { steps: ['Open the sign-in page and enter your official email and password.', 'If your role needs two-step login, enter the 6-digit code from your authenticator app.', 'You land on the Overview. The menu on the left shows only the pages your role can use.'] },
+      { tips: ['Forgot your password? Ask your DPO or command admin to reset it.'] },
+    ],
+  },
+  {
+    id: 'one-device', title: 'One device per user', icon: 'device', summary: 'Each account can be signed in on one device at a time.', keywords: 'device session signed out elsewhere phone laptop one device',
+    blocks: [
+      { text: 'Signing in on a new device signs out the previous one straight away. This keeps accounts from being shared.' },
+      { text: 'My device shows your current session and recent sessions.', link: { href: '/session', label: 'Open My device' } },
+    ],
+  },
+  {
+    id: 'two-step', title: 'Two-step login and recovery codes', icon: 'lock', summary: 'A code from an authenticator app, plus 10 one-time recovery codes.', keywords: '2fa two factor two-step authenticator otp recovery codes backup lost phone',
+    blocks: [
+      { heading: 'Set up', steps: ['Open Security and choose Set up two-step login.', 'Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator or similar).', 'Enter the 6-digit code to confirm.', 'Save your 10 recovery codes: copy, download or print them, then tick "I\'ve saved these".'] },
+      { heading: 'Lost your phone?', text: 'On the code screen choose "Use a recovery code". Each code works once. When you are running low, create new codes on the Security page; this needs a current authenticator code.' },
+      { tips: ['Never share your password or recovery codes. NPF staff will never ask for them.'], link: { href: '/security', label: 'Open Security' } },
+    ],
+  },
+  {
+    id: 'overview', title: 'Dashboard overview', icon: 'overview', summary: 'Open incidents, P1 alerts, escalations and officers on duty at a glance.', keywords: 'dashboard overview stats cards live map response time',
+    blocks: [
+      { text: 'The cards show open incidents, open P1 (life at risk) alerts, escalated alerts not yet acknowledged, and officers on duty. Below are the latest open incidents and the live map.' },
+      { text: 'Numbers update automatically as alerts come in.' },
+    ],
+  },
+  {
+    id: 'alerts', title: 'Alerts: raising, acknowledging, resolving', icon: 'bell', summary: 'From a new alert to acknowledgement and resolution.', keywords: 'alert raise new acknowledge ack resolve close outcome respond',
+    blocks: [
+      { heading: 'Raise an alert', steps: ['Go to Incidents and choose New alert (or use search).', 'Pick the category and priority. P1 means life at risk.', 'Describe what is happening and set the location on the map or type an address.'] },
+      { heading: 'Acknowledge', text: 'When an alert is routed to your station it shows as Awaiting acknowledgement. Open it and choose Acknowledge for station. This stops escalation.' },
+      { heading: 'Assign and resolve', steps: ['Assign one or more officers on duty.', 'Officers accept, then move the alert through En route and On scene.', 'Mark Resolved, add an outcome code and Close.'] },
+    ],
+  },
+  {
+    id: 'incidents', title: 'Incidents board', icon: 'siren', summary: 'A live board with columns for new, awaiting, responding and resolved.', keywords: 'incidents board kanban columns filter timeline routing suggestions',
+    blocks: [
+      { text: 'Columns: New (needs routing), Awaiting acknowledgement, Responding and Resolved. Turn on Show closed to see closed incidents.' },
+      { heading: 'Routing', text: 'The platform suggests the station whose area covers the location, then the nearest. A dispatcher confirms. Sending it elsewhere needs a reason.' },
+      { text: 'Open an incident to see its details, responders and a full timeline.', link: { href: '/incidents', label: 'Open Incidents' } },
+    ],
+  },
+  {
+    id: 'escalation', title: 'Escalation in plain words', icon: 'escalation', summary: 'If a station does not acknowledge in time, the next level up is alerted.', keywords: 'escalation timers ladder station division area state zone national overdue',
+    blocks: [
+      { text: 'Ladder: Station → Division → Area → State → Zone → National.' },
+      { steps: ['An alert is routed to a station.', 'If the station has not acknowledged by the timer for a level, that level is notified.', 'As soon as the station acknowledges, escalation stops.'] },
+      { text: 'Timers differ by priority: P1 escalates fastest. Authorised admins can change them on the Escalation page.', link: { href: '/escalation', label: 'Open Escalation' } },
+    ],
+  },
+  {
+    id: 'map', title: 'Map and tools', icon: 'map', summary: 'CisTech Map with stations, incidents and drawing tools.', keywords: 'map cistech tools draw line text measure area select undo redo fullscreen locate compass',
+    blocks: [
+      { heading: 'Right-side controls', text: 'Compass, zoom in/out, locate me, home (back to Nigeria) and fullscreen.' },
+      { heading: 'Left toolbar', steps: ['Select: click a shape to edit its label, colour or description.', 'Line and Text: draw lines and add labels.', 'Measure: click points to measure distance.', 'Area select: draw an area to list stations and incidents inside it.', 'Undo, redo and expand.'] },
+      { tips: ['Keyboard: V select, L line, T text, A area, Ctrl+Z undo, Esc cancel.'] },
+    ],
+  },
+  {
+    id: 'stations', title: 'Stations and hierarchy', icon: 'station', summary: 'The station registry and the command structure.', keywords: 'stations hierarchy command division police post area of responsibility aor verify gps',
+    blocks: [
+      { text: 'Stations lists every division and police post with its GPS status, duty phone and area of responsibility. Command verifies GPS on site.' },
+      { text: 'Hierarchy shows Force HQ → Zone → State/FCT Command → Area Command → Division → Post/Unit. You only see your own branch and below.', link: { href: '/hierarchy', label: 'Open Hierarchy' } },
+    ],
+  },
+  {
+    id: 'personnel', title: 'Personnel and duty rosters', icon: 'officers', summary: 'Officer records and who is on duty.', keywords: 'personnel officers roster shifts on duty next of kin force number',
+    blocks: [
+      { text: 'Personnel lists officers by force number, rank and posting. Next-of-kin details are encrypted; viewing them needs a reason and is logged.' },
+      { text: 'Duty rosters show who is on duty now and upcoming shifts. Stations with nobody on duty are flagged as not ready.', link: { href: '/rosters', label: 'Open Duty rosters' } },
+    ],
+  },
+  {
+    id: 'search', title: 'Search tips', icon: 'search', summary: 'Find anything you are allowed to see with Ctrl/Cmd+K.', keywords: 'search ctrl k command k typo synonyms shortcuts suggestions',
+    blocks: [
+      { steps: ['Press Ctrl+K (Cmd+K on Mac) or / to open search.', 'Type a name, station, incident reference, category or page.', 'Use ↑ ↓ to move and Enter to open.'] },
+      { tips: ['Typos are fine: "garki divison" still finds Garki Division.', 'Try meanings: "pending" shows alerts awaiting acknowledgement.', 'Recent searches appear when the box is empty.'] },
+    ],
+  },
+  {
+    id: 'platform-access', title: 'Super Admin: direct vs zone-audited access', icon: 'shield', summary: 'Two ways for the Super Admin to reach zone data.', keywords: 'super admin direct audited mode zone entry reason emergency review', roles: ['SUPER_ADMIN', 'AUDITOR'],
+    blocks: [
+      { heading: 'Direct', text: 'All zones are open. Every action is logged.' },
+      { heading: 'Zone-audited', steps: ['The national view shows counts only.', 'Enter a zone with a reason to open its records for a limited time.', 'Emergency entry lets you add the reason later and is flagged for review.'] },
+      { text: 'Zone admins are notified of entries. Auditors can mark entries as reviewed.', link: { href: '/platform', label: 'Open Platform access' } },
+    ],
+  },
+  {
+    id: 'audit', title: 'Audit log and verification', icon: 'audit', summary: 'An append-only record of who did what.', keywords: 'audit log verify chain tamper flagged history', roles: ['SUPER_ADMIN', 'AUDITOR', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO'],
+    blocks: [
+      { text: 'Every sign-in, routing, escalation and change is recorded. Entries cannot be edited or deleted.' },
+      { text: 'Verify chain checks that no entry was altered. Filter by action or show flagged entries only.', link: { href: '/audit', label: 'Open Audit log' } },
+    ],
+  },
+  {
+    id: 'users', title: 'Managing users', icon: 'usercog', summary: 'Create accounts, unlock, sign out devices and reset two-step login.', keywords: 'users accounts create unlock disable reset two-step admin', roles: ADMINS,
+    blocks: [
+      { text: 'On Users you can add accounts below your level, unlock locked accounts and sign out a user\'s device. A Super Admin can reset two-step login; this also removes that user\'s recovery codes.', link: { href: '/users', label: 'Open Users' } },
+    ],
+  },
+  {
+    id: 'help', title: 'Getting help', icon: 'help', summary: 'Where to go when something does not work.', keywords: 'help support contact problem issue locked out',
+    blocks: [
+      { steps: ['Account locked? Wait for the lockout to end or ask your admin to unlock it.', 'Lost your authenticator? Sign in with a recovery code, or ask a Super Admin to reset two-step login.', 'Wrong data on a station or officer? Tell your DPO or command admin.'] },
+      { text: 'For platform problems, contact your command\'s ICT officer with a screenshot and the time it happened.' },
+    ],
+  },
+];
+
+export const visibleDocs = (role: Role) => DOCS.filter((d) => !d.roles || d.roles.includes(role));

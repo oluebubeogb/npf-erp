@@ -1,4 +1,4 @@
-# NPF Station Emergency Response Platform — Pilot v0.0.3 (Spring Boot)
+# NPF Station Emergency Response Platform — Pilot v0.0.4 (Spring Boot)
 
 A pilot of the Nigeria Police Force station registry and emergency-response workflow: a verified register of stations and personnel, duty rosters, and one accountable flow from alert → dispatcher-confirmed routing → station acknowledgement → assignment → responder acceptance → closure, with configurable escalation and an append-only audit trail.
 
@@ -26,6 +26,12 @@ Full requirements: [`docs/NPF_Platform_Overview.md`](docs/NPF_Platform_Overview.
 | 2-step login | Guided setup (scan QR → enter code → save recovery codes). **10 single-use recovery codes**, Argon2-hashed, shown with copy/download/print and an "I've saved these" confirmation. Usable at login. New codes need an authenticator code; an admin reset removes them. All logged. |
 | CisTech Map | MapLibre map with right-side round controls (compass, zoom, locate, home, fullscreen) and a left toolbar (select, line, text, measure, area select, undo, redo, expand). Attribution "CisTech Map \| OpenFreeMap © OpenMapTiles Data from OpenStreetMap", editable by the Super Admin on Platform. |
 | Escalation page | Plain-language ladder Station → Division → Area → State → Zone → National with human timers ("after 3 min"). |
+
+## v0.0.4 changes
+
+- Pilot seed (`SEED_PILOT_DATA=true`) also creates 22 incidents with timelines, assignments and in-app alerts across the FCT and Lagos stations, spread over the past 14 days. Created once (platform setting `pilotIncidentsSeeded`). Open unacknowledged alerts are recent, so the escalation worker does not fire a burst on boot.
+- New `/docs` User guide: sticky contents on desktop, collapsible sections on mobile, role-aware sections, indexed in global search.
+- Login page: "Nigeria Police Force" now sits directly under the logo as one brand lockup.
 
 ## v0.0.3 changes
 
