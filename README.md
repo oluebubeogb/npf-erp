@@ -27,6 +27,10 @@ Full requirements: [`docs/NPF_Platform_Overview.md`](docs/NPF_Platform_Overview.
 | CisTech Map | MapLibre map with right-side round controls (compass, zoom, locate, home, fullscreen) and a left toolbar (select, line, text, measure, area select, undo, redo, expand). Attribution "CisTech Map \| OpenFreeMap © OpenMapTiles Data from OpenStreetMap", editable by the Super Admin on Platform. |
 | Escalation page | Plain-language ladder Station → Division → Area → State → Zone → National with human timers ("after 3 min"). |
 
+## v0.0.6 changes
+
+- CisTech map: the feature properties panel (line, label/text, area) and the area-select result panel now open beside the left vertical tool rail. The panel's left edge is about 9 px to the right of the rail and its top is aligned with the rail's top, including when the rail is collapsed. The panel stays inside the map and scrolls internally if it is tall. It slides in subtly from the rail (respecting reduced motion). On phones (under 640 px) it opens as a bottom sheet.
+
 ## v0.0.5 changes
 
 - Clean cards: removed the thick navy left-border accent on P1 incident cards. P1 is shown by the P1 chip only. Thin grey timeline and tree connector lines are unchanged.

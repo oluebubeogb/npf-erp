@@ -319,6 +319,9 @@ export default function CisMap(props: MapProps) {
   }, [tool, draft, hover]);
 
   const style: React.CSSProperties = full ? { position: 'fixed', inset: 0, zIndex: 1300, height: '100dvh', borderRadius: 0 } : { height };
+  // Feature panels sit beside the left tool rail (top aligned with it, ~9 px gap). Rail: left-3 (12 px) + 6 px padding + 36 px button + 6 px = 60 px.
+  // The rail keeps its width when collapsed, so the anchor is the same. Without tools the panel sits at the left edge. Phones: bottom sheet.
+  const panelPos = `${toolsOn ? 'sm:left-[69px]' : 'sm:left-3'} sm:top-3 animate-from-rail max-sm:inset-x-0 max-sm:bottom-0 max-sm:!max-h-[60%] max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom))] max-sm:animate-sheet-up absolute`;
   const btn = 'grid h-10 w-10 place-items-center rounded-full bg-white text-gray-600 shadow-ctrl ring-1 ring-black/5 transition hover:text-royal active:scale-95';
   const tbtn = 'grid h-9 w-9 place-items-center rounded-xl transition';
 
@@ -373,7 +376,7 @@ export default function CisMap(props: MapProps) {
 
       {/* attribute editor for the selected drawing */}
       {selected && tool === 'select' && (
-        <div className="absolute bottom-8 left-3 z-20 w-[min(300px,calc(100%-24px))] rounded-2xl bg-white p-3.5 shadow-pop ring-1 ring-black/5 animate-fade-up">
+        <div className={`thin-scroll ${panelPos} z-20 max-h-[calc(100%-24px)] w-[min(300px,calc(100%-78px))] overflow-y-auto rounded-2xl bg-white p-3.5 shadow-pop ring-1 ring-black/5`}>
           <div className="mb-2 flex items-center gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{selected.kind === 'text' ? 'Label' : selected.kind === 'polygon' ? 'Area' : 'Line'}</span>
             <span className="flex-1" />
@@ -391,7 +394,7 @@ export default function CisMap(props: MapProps) {
 
       {/* area select result */}
       {areaRes && tool === 'select' && !selected && !onArea && (
-        <div className="absolute bottom-8 left-3 z-20 w-[min(320px,calc(100%-24px))] rounded-2xl bg-white p-3.5 shadow-pop ring-1 ring-black/5 animate-fade-up">
+        <div className={`thin-scroll ${panelPos} z-20 max-h-[calc(100%-24px)] w-[min(320px,calc(100%-78px))] overflow-y-auto rounded-2xl bg-white p-3.5 shadow-pop ring-1 ring-black/5`}>
           <div className="mb-1 flex items-center"><div className="flex-1 text-sm font-semibold text-navy">Area selected</div><button className="icon-btn h-8 w-8" onClick={() => setAreaRes(null)} aria-label="Close"><Icon name="x" className="h-4 w-4" /></button></div>
           <div className="mb-2 text-xs text-gray-500">{fmtArea(measureArea(areaRes.ring))} · perimeter {fmtDist(perimeter(areaRes.ring))}</div>
           <div className="mb-2 flex gap-2"><span className="chip-blue">{areaRes.stations.length} station{areaRes.stations.length === 1 ? '' : 's'}</span><span className="chip-amber">{areaRes.incidents.length} incident{areaRes.incidents.length === 1 ? '' : 's'}</span></div>
