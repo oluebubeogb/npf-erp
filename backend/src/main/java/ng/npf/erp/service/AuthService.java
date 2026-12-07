@@ -25,11 +25,12 @@ public class AuthService {
   public record ClientCtx(String ip, String userAgent, String deviceId, String deviceLabel) {}
 
   private final UserRepo users; private final SessionRepo sessions; private final PasswordEncoder encoder; private final JwtService jwt;
-  private final AuditService audit; private final EventsBus bus; private final Crypto crypto; private final Env env;
+  private final AuditService audit; private final EventsBus bus; private final Crypto crypto; private final Env env; private final TwoFactorService twoFactor;
   /** Used to equalise timing for unknown emails. */
   private final String dummyHash;
 
-  public AuthService(UserRepo users, SessionRepo sessions, PasswordEncoder encoder, JwtService jwt, AuditService audit, EventsBus bus, Crypto crypto, Env env) {
+  public AuthService(UserRepo users, SessionRepo sessions, PasswordEncoder encoder, JwtService jwt, AuditService audit, EventsBus bus, Crypto crypto, Env env, TwoFactorService twoFactor) {
+    this.twoFactor = twoFactor;
     this.users = users; this.sessions = sessions; this.encoder = encoder; this.jwt = jwt; this.audit = audit; this.bus = bus; this.crypto = crypto; this.env = env;
     this.dummyHash = encoder.encode(Crypto.randomToken(16));
   }
@@ -39,7 +40,9 @@ public class AuthService {
     return u == null ? e : e.actor(u.id, u.role);
   }
 
-  public Map<String, Object> login(String email, String password, String totp, ClientCtx ctx) {
+  public Map<String, Object> login(String email, String password, String totp, ClientCtx ctx) { return login(email, password, totp, null, ctx); }
+
+  public Map<String, Object> login(String email, String password, String totp, String recoveryCode, ClientCtx ctx) {
     String em = email.toLowerCase().trim();
     AppUser user = users.findByEmail(em).orElse(null);
     if (user == null) {
@@ -62,6 +65,14 @@ public class AuthService {
         String enrolToken = jwt.sign(Map.of("did", ctx.deviceId(), "typ", "totp-enrol"), user.id.toString(), 600);
         audit.record(a("auth.totp_enrolment_required", user, ctx));
         return map("status", "ENROL_REQUIRED", "enrolToken", enrolToken);
+      }
+      if ((totp == null || totp.isEmpty()) && recoveryCode != null && !recoveryCode.isBlank()) {
+        int left = twoFactor.consume(user.id, recoveryCode);
+        if (left < 0) { registerFailure(user, "bad_recovery_code", ctx); throw ApiException.unauthorized("Recovery code not valid or already used"); }
+        audit.record(a("auth.recovery_code_used", user, ctx).flagged(true).data("remaining", left));
+        Map<String, Object> r = startSession(user, ctx);
+        r.put("recoveryCodesLeft", left);
+        return r;
       }
       if (totp == null || totp.isEmpty()) return map("status", "TOTP_REQUIRED");
       if (!Totp.verify(crypto.decrypt(user.totpSecretEnc), totp)) {
@@ -190,8 +201,11 @@ public class AuthService {
     if (!Totp.verify(crypto.decrypt(user.totpSecretEnc), code)) throw ApiException.unauthorized("Wrong code");
     user.totpEnabled = true;
     users.save(user);
-    audit.record(a("auth.totp_enabled", user, ctx));
-    return startSession(user, ctx);
+    List<String> codes = twoFactor.issue(user.id);
+    audit.record(a("auth.totp_enabled", user, ctx).data("recoveryCodes", codes.size()));
+    Map<String, Object> r = startSession(user, ctx);
+    r.put("recoveryCodes", codes);
+    return r;
   }
 
   public Map<String, Object> sessions(AuthUser u) {

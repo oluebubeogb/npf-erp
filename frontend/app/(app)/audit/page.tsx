@@ -1,48 +1,88 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
-import { ErrorNote, PageHeader } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { Avatar, Empty, ErrorNote, PageHeader, SkeletonRows } from '@/components/ui';
 import { api, fmtTime } from '@/lib/api';
 
 interface Row { id: string; at: string; action: string; actorRole: string | null; actor: { fullName: string; email: string } | null; targetType: string | null; targetId: string | null; reason: string | null; ip: string | null; flagged: boolean; data: unknown }
 
-export default function AuditPage() {
+const CAT: Array<[RegExp, string]> = [[/^auth\./, 'shield'], [/^incident\./, 'siren'], [/^platform\./, 'zone'], [/^user\./, 'usercog'], [/^personnel\./, 'officers'], [/^station\./, 'station'], [/^escalation\./, 'escalation'], [/^roster\./, 'calendar'], [/^hierarchy\./, 'hierarchy']];
+const catIcon = (a: string) => CAT.find(([re]) => re.test(a))?.[1] ?? 'audit';
+const human = (a: string) => a.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+function Inner() {
   const { me } = useAuth();
-  const [rows, setRows] = useState<Row[]>([]);
-  const [action, setAction] = useState('');
+  const params = useSearchParams();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [action, setAction] = useState(params.get('action') ?? '');
   const [flagged, setFlagged] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [verify, setVerify] = useState<string | null>(null);
+  const [verify, setVerify] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const canVerify = !!me && ['SUPER_ADMIN', 'AUDITOR'].includes(me.role);
   const load = useCallback(async (before?: string) => {
     try {
       const q = new URLSearchParams({ take: '100' });
       if (action) q.set('action', action); if (flagged) q.set('flagged', 'true'); if (before) q.set('before', before);
       const r = await api<Row[]>(`/audit?${q}`);
-      setRows((x) => (before ? [...x, ...r] : r)); setErr(null);
+      setRows((x) => (before && x ? [...x, ...r] : r)); setErr(null);
     } catch (e) { setErr((e as Error).message); }
   }, [action, flagged]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const t = setTimeout(() => void load(), 250); return () => clearTimeout(t); }, [load]);
+  const runVerify = useCallback(async () => {
+    setBusy(true);
+    try { const v = await api<{ ok: boolean; checked: number; brokenAt?: string }>('/audit/verify'); setVerify(v.ok ? { ok: true, text: `Tamper-proof chain intact · ${v.checked} events checked` } : { ok: false, text: `Chain broken at event ${v.brokenAt}` }); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }, []);
+  const auto = useRef(false);
+  useEffect(() => { if (params.get('verify') === '1' && canVerify && !auto.current) { auto.current = true; void runVerify(); } }, [params, canVerify, runVerify]);
+
   return (
     <div>
-      <PageHeader title="Audit log">
-        <input className="input w-48" placeholder="Action starts with…" value={action} onChange={(e) => setAction(e.target.value)} />
-        <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={flagged} onChange={(e) => setFlagged(e.target.checked)} /> Flagged only</label>
-        {me && ['SUPER_ADMIN', 'AUDITOR'].includes(me.role) && <button className="btn-secondary" onClick={async () => { try { const v = await api<{ ok: boolean; checked: number; brokenAt?: string }>('/audit/verify'); setVerify(v.ok ? `Chain intact (${v.checked} events)` : `Chain BROKEN at event ${v.brokenAt}`); } catch (e) { setErr((e as Error).message); } }}>Verify chain</button>}
+      <PageHeader title="Audit log" subtitle="Append-only. Entries cannot be edited or deleted." icon="audit">
+        {canVerify && <button className="btn-ghost" disabled={busy} onClick={runVerify}><Icon name="shield" className="h-4 w-4" />{busy ? 'Checking…' : 'Verify chain'}</button>}
       </PageHeader>
-      <ErrorNote error={err} />{verify && <div className={verify.includes('BROKEN') ? 'alert-warn mb-2' : 'notice mb-2'}>{verify}</div>}
-      <p className="mb-2 text-xs text-gray-500">Append-only. Entries cannot be edited or deleted.</p>
-      <div className="card overflow-x-auto">
-        <table className="table"><thead><tr><th>#</th><th>Time</th><th>Action</th><th>Actor</th><th>Target</th><th>Reason</th><th>IP</th></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.id} className={r.flagged ? 'bg-yellow-50' : ''}><td className="text-xs text-gray-500">{r.id}</td><td className="whitespace-nowrap text-xs">{fmtTime(r.at)}</td>
-              <td><span className="font-mono text-xs">{r.action}</span>{r.flagged && <span className="badge ml-1 bg-yellow text-ink">flag</span>}</td>
-              <td className="text-xs">{r.actor ? r.actor.fullName : 'system'}{r.actorRole && <div className="text-gray-500">{r.actorRole}</div>}</td>
-              <td className="text-xs">{r.targetType}{r.targetId && <div className="font-mono text-gray-500">{r.targetId.slice(0, 8)}</div>}</td>
-              <td className="text-xs">{r.reason || ''}</td><td className="text-xs">{r.ip || ''}</td></tr>
-          ))}</tbody></table>
-        {rows.length >= 100 && <button className="btn-ghost mt-2" onClick={() => load(rows[rows.length - 1].id)}>Load more</button>}
+      <div className="stack">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative sm:w-80"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Action starts with, e.g. auth." value={action} onChange={(e) => setAction(e.target.value)} /></div>
+          <button onClick={() => setFlagged(!flagged)} className={`btn-sm btn self-start ${flagged ? 'bg-amber-100 text-royal' : 'bg-white text-gray-500 ring-1 ring-gray-200'}`}><Icon name="filter" className="h-3.5 w-3.5" />Flagged only</button>
+        </div>
+        <ErrorNote error={err} />
+        {verify && (
+          <div className={`flex items-center gap-3 rounded-2xl p-4 animate-fade-up ${verify.ok ? 'bg-green-50 text-green-700' : 'alert-warn'}`}>
+            <span className={`grid h-10 w-10 place-items-center rounded-xl ${verify.ok ? 'bg-white' : ''}`}><Icon name={verify.ok ? 'check' : 'info'} className="h-5 w-5" /></span>
+            <span className="font-medium">{verify.text}</span>
+          </div>
+        )}
+        <div className="card rtable-wrap">
+          {!rows ? <SkeletonRows /> : !rows.length ? <Empty icon="audit" title="No entries" /> : (
+            <>
+              <table className="table rtable"><thead><tr><th>Time</th><th>Action</th><th>Who</th><th>Target</th><th>Reason</th><th>IP</th></tr></thead>
+                <tbody>{rows.map((r) => (
+                  <tr key={r.id} className={r.flagged ? 'bg-amber-50/70' : ''}>
+                    <td data-label="Time" className="whitespace-nowrap text-xs text-gray-500">{fmtTime(r.at)}</td>
+                    <td data-label="Action">
+                      <div className="flex items-center gap-2.5">
+                        <span className={`icon-tile h-8 w-8 ${r.flagged ? 'icon-tile-active' : ''}`}><Icon name={catIcon(r.action)} className="h-4 w-4" /></span>
+                        <div><div className="text-sm font-medium text-navy">{human(r.action)}</div><div className="font-mono text-[11px] text-gray-400">{r.action} · #{r.id}</div></div>
+                        {r.flagged && <span className="chip-amber">Flagged</span>}
+                      </div>
+                    </td>
+                    <td data-label="Who">{r.actor ? <div className="flex items-center gap-2"><Avatar name={r.actor.fullName} className="h-7 w-7 text-[10px]" /><div><div className="text-sm">{r.actor.fullName}</div><div className="text-[11px] text-gray-400">{r.actorRole?.replace(/_/g, ' ').toLowerCase()}</div></div></div> : <span className="text-xs text-gray-400">System</span>}</td>
+                    <td data-label="Target" className="text-xs">{r.targetType}{r.targetId && <div className="font-mono text-gray-400">{r.targetId.slice(0, 8)}</div>}</td>
+                    <td data-label="Reason" className="text-xs">{r.reason || ''}</td>
+                    <td data-label="IP" className="font-mono text-xs text-gray-500">{r.ip || ''}</td>
+                  </tr>
+                ))}</tbody></table>
+              {rows.length >= 100 && <div className="mt-3 text-center"><button className="btn-ghost btn-sm" onClick={() => load(rows[rows.length - 1].id)}>Load more</button></div>}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
 }
+export default function AuditPage() { return <Suspense><Inner /></Suspense>; }

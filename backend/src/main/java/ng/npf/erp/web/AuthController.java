@@ -8,6 +8,7 @@ import jakarta.validation.constraints.*;
 import ng.npf.erp.common.*;
 import ng.npf.erp.service.AuthService;
 import ng.npf.erp.service.PlatformService;
+import ng.npf.erp.service.TwoFactorService;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -20,14 +21,16 @@ import java.util.Map;
 public class AuthController {
   static final String COOKIE = "npf_rt";
   static final String DEVICE = "^[A-Za-z0-9._:-]{8,128}$";
-  private final AuthService auth; private final PlatformService platform; private final Env env;
-  public AuthController(AuthService auth, PlatformService platform, Env env) { this.auth = auth; this.platform = platform; this.env = env; }
+  private final AuthService auth; private final PlatformService platform; private final Env env; private final TwoFactorService twoFactor;
+  public AuthController(AuthService auth, PlatformService platform, Env env, TwoFactorService twoFactor) { this.auth = auth; this.platform = platform; this.env = env; this.twoFactor = twoFactor; }
 
   public record LoginDto(@NotBlank @Email @Size(max = 200) String email, @NotBlank @Size(max = 200) String password,
                          @NotNull @Pattern(regexp = DEVICE, message = "deviceId must be 8-128 chars [A-Za-z0-9._:-]") String deviceId,
-                         @Size(max = 120) String deviceLabel, @Pattern(regexp = "^\\d{6}$", message = "totp must be 6 digits") String totp) {}
+                         @Size(max = 120) String deviceLabel, @Pattern(regexp = "^\\d{6}$", message = "totp must be 6 digits") String totp,
+                         @Size(max = 20) String recoveryCode) {}
   public record EnrolDto(@NotBlank String enrolToken) {}
   public record ActivateDto(@NotBlank String enrolToken, @NotNull @Pattern(regexp = "^\\d{6}$", message = "code must be 6 digits") String code) {}
+  public record CodeDto(@NotNull @Pattern(regexp = "^\\d{6}$", message = "code must be 6 digits") String code) {}
   public record RefreshDto(String refreshToken, @Pattern(regexp = DEVICE) String deviceId, Boolean web) {}
 
   private void cookie(HttpServletResponse res, String value, long maxAge) {
@@ -45,7 +48,7 @@ public class AuthController {
 
   @PostMapping("/login")
   public Map<String, Object> login(@Valid @RequestBody LoginDto dto, HttpServletRequest req, HttpServletResponse res) {
-    var r = auth.login(dto.email(), dto.password(), dto.totp(),
+    var r = auth.login(dto.email(), dto.password(), dto.totp(), dto.recoveryCode(),
         new AuthService.ClientCtx(ClientIp.of(req, env.trustProxyHops), req.getHeader("User-Agent"), dto.deviceId(), dto.deviceLabel()));
     return shape(req, res, r);
   }
@@ -85,4 +88,10 @@ public class AuthController {
 
   @GetMapping("/sessions")
   public Map<String, Object> sessions(@AuthenticationPrincipal AuthUser u) { return auth.sessions(u); }
+
+  // ---- two-step login for the signed-in user (Security page) ----
+  @GetMapping("/2fa") public Map<String, Object> twoFactorStatus(@AuthenticationPrincipal AuthUser u) { return twoFactor.status(u); }
+  @PostMapping("/2fa/setup") public Map<String, Object> twoFactorSetup(@AuthenticationPrincipal AuthUser u) { return twoFactor.setup(u); }
+  @PostMapping("/2fa/confirm") public Map<String, Object> twoFactorConfirm(@AuthenticationPrincipal AuthUser u, @Valid @RequestBody CodeDto d) { return twoFactor.confirm(u, d.code()); }
+  @PostMapping("/2fa/recovery-codes") public Map<String, Object> recoveryCodes(@AuthenticationPrincipal AuthUser u, @Valid @RequestBody CodeDto d) { return twoFactor.regenerate(u, d.code()); }
 }

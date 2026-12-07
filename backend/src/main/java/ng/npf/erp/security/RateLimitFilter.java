@@ -36,7 +36,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     if (p.startsWith("/health") || p.startsWith("/actuator") || p.equals("/ws")) { chain.doFilter(req, res); return; }
     String ip = ClientIp.of(req, env.trustProxyHops);
     String cls; int limit;
-    if (p.equals("/auth/login") || p.startsWith("/auth/totp/")) { cls = "login"; limit = env.loginRateLimitPerMinute; }
+    if (p.equals("/auth/login") || p.startsWith("/auth/totp/") || p.startsWith("/auth/2fa/")) { cls = "login"; limit = env.loginRateLimitPerMinute; }
     else if (p.equals("/auth/refresh")) { cls = "refresh"; limit = 30; }
     else { cls = "all"; limit = env.rateLimitPerMinute; }
     ConsumptionProbe probe = bucket(cls + "|" + ip, limit).tryConsumeAndReturnRemaining(1);

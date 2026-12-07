@@ -21,6 +21,7 @@ public class PlatformController {
   public record MinutesDto(@NotNull @Min(5) @Max(720) Integer zoneSessionMinutes) {}
   public record EnterZoneDto(@NotNull UUID zoneId, @Size(max = 500) String reason, Boolean emergency) {}
   public record ReasonDto(@NotNull @Size(min = 10, max = 500) String reason) {}
+  public record AttributionDto(@Size(max = 2000) String html) {}
   public record ReviewDto(@Size(max = 500) String note) {}
 
   /** Mode is visible to every signed-in user (shown in the UI header). */
@@ -29,6 +30,10 @@ public class PlatformController {
   @PutMapping("/mode") public Map<String, Object> mode(@AuthenticationPrincipal AuthUser u, @Valid @RequestBody ModeDto d) { return svc.setMode(u, d.mode(), d.reason()); }
 
   @PutMapping("/settings") public Map<String, Object> settings(@AuthenticationPrincipal AuthUser u, @Valid @RequestBody MinutesDto d) { return svc.setZoneMinutes(u, d.zoneSessionMinutes()); }
+
+  /** Any signed-in user reads it (every map shows it); only the Super Admin edits it. */
+  @GetMapping("/map-attribution") public Map<String, Object> attribution() { return svc.mapAttribution(); }
+  @PutMapping("/map-attribution") public Map<String, Object> setAttribution(@AuthenticationPrincipal AuthUser u, @Valid @RequestBody AttributionDto d) { return svc.setMapAttribution(u, d.html()); }
 
   @GetMapping("/zone-sessions") public List<Map<String, Object>> list(@AuthenticationPrincipal AuthUser u) { u.require("SUPER_ADMIN", "AUDITOR"); return svc.list(); }
 

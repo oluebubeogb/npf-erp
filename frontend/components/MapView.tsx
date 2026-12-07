@@ -1,11 +1,11 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import type { MapProps } from './MapInner';
+import type { MapProps } from './map/CisMap';
 
-/** Leaflet needs the browser; load it client-side only. */
-export const MapView = dynamic<MapProps>(() => import('./MapInner'), {
+/** CisTech Map (MapLibre) — browser only. */
+export const MapView = dynamic<MapProps>(() => import('./map/CisMap'), {
   ssr: false,
-  loading: () => <div className="flex h-[420px] items-center justify-center rounded-lg bg-gray-100 text-sm text-gray-500">Loading map…</div>,
+  loading: () => <div className="skeleton h-[420px] w-full rounded-2xl" />,
 });
-export type { MapStation, MapIncident } from './MapInner';
+export type { MapStation, MapIncident, MapProps } from './map/CisMap';

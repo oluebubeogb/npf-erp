@@ -98,8 +98,10 @@ services:
       KAFKA_CLIENT_ID: ${KAFKA_CLIENT_ID:-npf-erp}
       SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-}
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-}
-      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
-      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      SEED_PILOT_DATA: ${SEED_PILOT_DATA:-false}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
+      SEED_EMAIL_DOMAIN: ${SEED_EMAIL_DOMAIN:-beuden.com.ng}
+      SUPER_ADMIN_NAME: ${SUPER_ADMIN_NAME:-Force Headquarters Super Admin}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:4000/actuator/health/readiness || exit 1"]
       interval: 15s
@@ -140,7 +142,7 @@ services:
       BACKEND_INTERNAL_URL: http://backend:4000
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.npf.beuden.com.ng}
       MAP_TILE_URL: ${MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
-      MAP_TILE_ATTRIBUTION: ${MAP_TILE_ATTRIBUTION:-&copy; OpenStreetMap contributors}
+      MAP_STYLE_URL: ${MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
       MAP_CENTER_LAT: ${MAP_CENTER_LAT:-9.0579}
       MAP_CENTER_LNG: ${MAP_CENTER_LNG:-7.4951}
       MAP_ZOOM: ${MAP_ZOOM:-12}

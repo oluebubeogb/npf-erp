@@ -1,48 +1,64 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Icon } from '@/components/Icon';
 import { useAuth } from '@/components/AuthProvider';
-import { ErrorNote, Modal, NodeSelect, OrgNode, PageHeader, useApi } from '@/components/ui';
+import { Avatar, Empty, ErrorNote, Field, Modal, NodeSelect, OrgNode, PageHeader, SkeletonRows, useApi } from '@/components/ui';
 import { api } from '@/lib/api';
 
 interface Person { id: string; forceNumber: string; fullName: string; rank: string; orgNode: { id: string; name: string; type: string }; user: { email: string; role: string } | null; hasNextOfKin: boolean; onDuty: boolean; status: string; postingRef: string | null }
 const RANKS = ['Constable', 'Corporal', 'Sergeant', 'Inspector', 'ASP', 'DSP', 'SP', 'CSP', 'ACP', 'DCP', 'CP'];
 
-export default function PersonnelPage() {
+function Inner() {
   const { me } = useAuth();
+  const params = useSearchParams();
   const { data, error, reload } = useApi<Person[]>('/personnel');
-  const [creating, setCreating] = useState(false);
-  const [nok, setNok] = useState<{ person: Person; list?: Array<{ name: string; relationship: string; phone: string }> } | null>(null);
-  const [q, setQ] = useState('');
+  const [creating, setCreating] = useState(params.get('new') === '1');
+  const [nok, setNok] = useState<{ person: Person } | null>(null);
+  const [q, setQ] = useState(params.get('q') ?? '');
+  const [duty, setDuty] = useState(false);
   const canEdit = me && ['SUPER_ADMIN', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO', 'UNIT_HEAD'].includes(me.role);
   const canNok = me && !['AUDITOR', 'DISPATCHER', 'OFFICER'].includes(me.role);
-  const rows = (data ?? []).filter((p) => !q || `${p.fullName} ${p.forceNumber} ${p.orgNode.name}`.toLowerCase().includes(q.toLowerCase()));
+  const rows = (data ?? []).filter((p) => (!duty || p.onDuty) && (!q || `${p.fullName} ${p.forceNumber} ${p.rank} ${p.orgNode.name}`.toLowerCase().includes(q.toLowerCase())));
+  const on = (data ?? []).filter((p) => p.onDuty).length;
 
   return (
     <div>
-      <PageHeader title="Personnel">
-        <input className="input w-56" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-        {canEdit && <button className="btn-primary" onClick={() => setCreating(true)}>Add officer</button>}
+      <PageHeader title="Officers" subtitle={data ? `${data.length} officers · ${on} on duty now` : undefined} icon="officers">
+        {canEdit && <button className="btn-primary" onClick={() => setCreating(true)}><Icon name="plus" className="h-4 w-4" />Add officer</button>}
       </PageHeader>
-      <ErrorNote error={error} />
-      <div className="card overflow-x-auto">
-        <table className="table">
-          <thead><tr><th>Force no.</th><th>Name</th><th>Rank</th><th>Posted to</th><th>Duty</th><th>Account</th><th>Next of kin</th></tr></thead>
-          <tbody>{rows.map((p) => (
-            <tr key={p.id}>
-              <td className="font-mono text-xs">{p.forceNumber}</td><td className="font-medium text-navy">{p.fullName}</td><td>{p.rank}</td><td>{p.orgNode.name}</td>
-              <td>{p.onDuty ? <span className="badge bg-green text-white">On duty</span> : <span className="badge bg-gray-100 text-gray-500">Off</span>}</td>
-              <td className="text-xs">{p.user ? `${p.user.email}` : '—'}</td>
-              <td>{p.hasNextOfKin ? (canNok ? <button className="btn-ghost" onClick={() => setNok({ person: p })}>View (logged)</button> : 'On file') : '—'}</td>
-            </tr>
-          ))}</tbody>
-        </table>
+      <div className="stack">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative sm:w-80"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Name, force number, rank or station" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <button onClick={() => setDuty(!duty)} className={`btn-sm btn self-start ${duty ? 'bg-amber-100 text-royal' : 'bg-white text-gray-500 ring-1 ring-gray-200'}`}><span className="h-2 w-2 rounded-full bg-green" />On duty only</button>
+        </div>
+        <ErrorNote error={error} />
+        <div className="card rtable-wrap">
+          {!data ? <SkeletonRows /> : !rows.length ? <Empty icon="officers" title="No officers found" /> : (
+            <table className="table rtable">
+              <thead><tr><th>Officer</th><th>Force no.</th><th>Posted to</th><th>Duty</th><th>Account</th><th>Next of kin</th></tr></thead>
+              <tbody>{rows.map((p) => (
+                <tr key={p.id}>
+                  <td data-label="Officer"><div className="flex items-center gap-3"><Avatar name={p.fullName} /><div><div className="font-medium text-navy">{p.fullName}</div><div className="text-xs text-gray-500">{p.rank}</div></div></div></td>
+                  <td data-label="Force no." className="font-mono text-xs">{p.forceNumber}</td>
+                  <td data-label="Posted to">{p.orgNode.name}</td>
+                  <td data-label="Duty">{p.onDuty ? <span className="chip-green"><span className="h-1.5 w-1.5 rounded-full bg-green" />On duty</span> : <span className="chip-gray">Off</span>}</td>
+                  <td data-label="Account" className="text-xs">{p.user ? p.user.email : <span className="text-gray-400">No login</span>}</td>
+                  <td data-label="Next of kin">{p.hasNextOfKin ? (canNok ? <button className="btn-quiet btn-sm" onClick={() => setNok({ person: p })}><Icon name="lock" className="h-3.5 w-3.5" />View</button> : <span className="chip-gray">On file</span>) : '—'}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          )}
+        </div>
       </div>
       {creating && <CreatePerson onClose={() => setCreating(false)} onDone={() => { setCreating(false); void reload(); }} />}
       {nok && <NokViewer person={nok.person} onClose={() => setNok(null)} />}
     </div>
   );
 }
+
+export default function PersonnelPage() { return <Suspense><Inner /></Suspense>; }
 
 function NokViewer({ person, onClose }: { person: Person; onClose: () => void }) {
   const [reason, setReason] = useState('');
@@ -52,11 +68,11 @@ function NokViewer({ person, onClose }: { person: Person; onClose: () => void })
     <Modal title={`Next of kin — ${person.fullName}`} onClose={onClose}>
       <ErrorNote error={err} />
       {!list ? (<>
-        <p className="mb-2 text-sm text-gray-600">Welfare contacts are encrypted. Viewing is recorded in the audit log.</p>
-        <input className="input mb-2" placeholder="Reason for access" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <div className="notice mb-3">Welfare contacts are encrypted. Viewing is recorded in the audit log.</div>
+        <input className="input mb-3" placeholder="Reason for access" value={reason} onChange={(e) => setReason(e.target.value)} />
         <button className="btn-primary" disabled={reason.length < 5} onClick={async () => { try { setList((await api<{ nextOfKin: typeof list }>(`/personnel/${person.id}/next-of-kin/view`, { method: 'POST', body: { reason } })).nextOfKin ?? []); } catch (e) { setErr((e as Error).message); } }}>Show contacts</button>
       </>) : (
-        <table className="table"><thead><tr><th>Name</th><th>Relationship</th><th>Phone</th></tr></thead><tbody>{list.map((n, i) => <tr key={i}><td>{n.name}</td><td>{n.relationship}</td><td>{n.phone}</td></tr>)}</tbody></table>
+        <div className="flex flex-col gap-2">{list.map((n, i) => <div key={i} className="flex items-center gap-3 rounded-xl bg-gray-50 p-3"><Avatar name={n.name} /><div className="flex-1"><div className="font-medium text-navy">{n.name}</div><div className="text-xs text-gray-500">{n.relationship}</div></div><a className="btn-ghost btn-sm" href={`tel:${n.phone}`}><Icon name="phone" className="h-3.5 w-3.5" />{n.phone}</a></div>)}</div>
       )}
     </Modal>
   );
@@ -75,21 +91,21 @@ function CreatePerson({ onClose, onDone }: { onClose: () => void; onDone: () => 
     } catch (e) { setErr((e as Error).message); }
   }
   return (
-    <Modal title="Add officer" onClose={onClose}>
+    <Modal title="Add officer" subtitle="Personnel record for this posting" onClose={onClose}>
       <ErrorNote error={err} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div><label className="label">Force number</label><input className="input" value={f.forceNumber} onChange={(e) => setF({ ...f, forceNumber: e.target.value })} /></div>
-        <div><label className="label">Rank</label><select className="input" value={f.rank} onChange={(e) => setF({ ...f, rank: e.target.value })}>{RANKS.map((r) => <option key={r}>{r}</option>)}</select></div>
-        <div className="sm:col-span-2"><label className="label">Full name</label><input className="input" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></div>
-        <div className="sm:col-span-2"><label className="label">Posted to</label><NodeSelect nodes={nodes ?? []} types={['DIVISION', 'POST', 'UNIT', 'SPECIAL_FORMATION']} value={f.orgNodeId} onChange={(v) => setF({ ...f, orgNodeId: v })} /></div>
-        <div><label className="label">Posting order ref</label><input className="input" value={f.postingRef} onChange={(e) => setF({ ...f, postingRef: e.target.value })} /></div>
-        <div><label className="label">Operational phone</label><input className="input" value={f.operationalPhone} onChange={(e) => setF({ ...f, operationalPhone: e.target.value })} /></div>
-        <div className="sm:col-span-2 mt-2 text-xs font-semibold uppercase text-gray-600">Next of kin (encrypted)</div>
-        <input className="input" placeholder="Name" value={k.name} onChange={(e) => setK({ ...k, name: e.target.value })} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Force number"><input className="input" value={f.forceNumber} onChange={(e) => setF({ ...f, forceNumber: e.target.value })} /></Field>
+        <Field label="Rank"><select className="input" value={f.rank} onChange={(e) => setF({ ...f, rank: e.target.value })}>{RANKS.map((r) => <option key={r}>{r}</option>)}</select></Field>
+        <Field label="Full name" className="sm:col-span-2"><input className="input" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
+        <Field label="Posted to" className="sm:col-span-2"><NodeSelect nodes={nodes ?? []} types={['DIVISION', 'POST', 'UNIT', 'SPECIAL_FORMATION']} value={f.orgNodeId} onChange={(v) => setF({ ...f, orgNodeId: v })} /></Field>
+        <Field label="Posting order ref"><input className="input" value={f.postingRef} onChange={(e) => setF({ ...f, postingRef: e.target.value })} /></Field>
+        <Field label="Operational phone"><input className="input" value={f.operationalPhone} onChange={(e) => setF({ ...f, operationalPhone: e.target.value })} /></Field>
+        <div className="mt-2 flex items-center gap-2 text-sm font-semibold text-navy sm:col-span-2"><Icon name="lock" className="h-4 w-4 text-gray-400" />Next of kin <span className="font-normal text-gray-400">· encrypted</span></div>
+        <input className="input" placeholder="Full name" value={k.name} onChange={(e) => setK({ ...k, name: e.target.value })} />
         <input className="input" placeholder="Relationship" value={k.relationship} onChange={(e) => setK({ ...k, relationship: e.target.value })} />
         <input className="input sm:col-span-2" placeholder="Phone" value={k.phone} onChange={(e) => setK({ ...k, phone: e.target.value })} />
       </div>
-      <button className="btn-primary mt-3" disabled={!f.forceNumber || !f.fullName || !f.orgNodeId} onClick={save}>Save</button>
+      <div className="mt-5 flex justify-end gap-2"><button className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.forceNumber || !f.fullName || !f.orgNodeId} onClick={save}>Save officer</button></div>
     </Modal>
   );
 }

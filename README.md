@@ -1,8 +1,8 @@
-# NPF Station Emergency Response Platform — Pilot v1.0 (Spring Boot)
+# NPF Station Emergency Response Platform — Pilot v0.0.2 (Spring Boot)
 
 A pilot of the Nigeria Police Force station registry and emergency-response workflow: a verified register of stations and personnel, duty rosters, and one accountable flow from alert → dispatcher-confirmed routing → station acknowledgement → assignment → responder acceptance → closure, with configurable escalation and an append-only audit trail.
 
-Full requirements: [`docs/NPF_Platform_Overview.md`](docs/NPF_Platform_Overview.md). Status: **pilot for stakeholder review**. Sample hierarchy, names and coordinates are illustrative, not verified NPF data.
+Full requirements: [`docs/NPF_Platform_Overview.md`](docs/NPF_Platform_Overview.md). Status: **pilot for stakeholder review**. The seeded hierarchy and pilot accounts (real-sounding Nigerian names, `@beuden.com.ng` emails) are placeholders until confirmed by NPF.
 
 ## What is in the pilot
 
@@ -20,6 +20,22 @@ Full requirements: [`docs/NPF_Platform_Overview.md`](docs/NPF_Platform_Overview.
 | Audit | Append-only, hash-chained table; DB triggers block UPDATE/DELETE/TRUNCATE; chain verification endpoint. |
 | Events | Alerts, escalations and audit events published to Kafka (`npf.alerts`, `npf.escalations`, `npf.audit`). If Kafka is down the platform continues. |
 | Live UI | A native WebSocket (`/ws`) pushes updates to dashboards; falls back to polling. |
+| Branding | Official NPF crest (`frontend/public/brand/npf-logo.png`) in the sidebar, login, 2-step login, favicon and app icons. |
+| Interface | Premium design system: fixed navy sidebar (grouped, does not scroll with the page), sticky topbar with icon buttons and hover labels, soft icon tiles (grey inactive, blue on amber when active), sleek cards with 20–24 px gaps, mobile bottom nav + drawer, tables become cards on phones. Respects reduced motion. |
+| Smart search | Ctrl/Cmd+K (or `/`) search across pages, actions, incidents, stations, commands, officers, users and audit, via `GET /search/suggest`. Scope-checked by role and command; pg_trgm typo tolerance; synonym/intent map (crime categories, "unacknowledged", Nigerian place aliases); recent searches and keyboard navigation. |
+| 2-step login | Guided setup (scan QR → enter code → save recovery codes). **10 single-use recovery codes**, Argon2-hashed, shown with copy/download/print and an "I've saved these" confirmation. Usable at login. New codes need an authenticator code; an admin reset removes them. All logged. |
+| CisTech Map | MapLibre map with right-side round controls (compass, zoom, locate, home, fullscreen) and a left toolbar (select, line, text, measure, area select, undo, redo, expand). Attribution "CisTech Map \| OpenFreeMap © OpenMapTiles Data from OpenStreetMap", editable by the Super Admin on Platform. |
+| Escalation page | Plain-language ladder Station → Division → Area → State → Zone → National with human timers ("after 3 min"). |
+
+## v0.0.2 changes
+
+- CisTech Map replaces Leaflet everywhere maps appear; AOR can be drawn on the map.
+- Sitewide premium design system, new logo, mobile layout.
+- Global smart search with scope-checked backend endpoint (`V2` migration adds pg_trgm and trigram indexes).
+- 2-step login page and 10 single-use recovery codes (`V2` migration adds `recovery_code`).
+- Escalation page rewritten in plain language.
+- Seed rewritten for the pilot: NPF structure (Zone 7 FCT/Niger/Kaduna, Zone 2 Lagos/Ogun), Nigerian names, `@beuden.com.ng` emails; passwords from env.
+
 
 ## Architecture
 
@@ -31,8 +47,8 @@ Browser ──HTTPS──> frontend (Next.js 14, :3000) ──/api proxy──> 
 ```
 
 - `backend/` — Spring Boot 3.4 / Java 21 / Maven (wrapper included, dependencies pinned). Spring Security (JWT, Argon2), JPA + Hibernate Spatial + PostGIS, Flyway (`src/main/resources/db/migration`, additive only), Spring Kafka, Redis, Bucket4j. The same image runs the API (`NPF_ROLE=api`, default; also seeds and migrates) and the escalation worker (`NPF_ROLE=worker`).
-- `frontend/` — Next.js 14 App Router + Tailwind (brand palette only; **no red**) + Leaflet/OpenStreetMap. A server-side proxy (`app/api/[...path]`) keeps the refresh token in an httpOnly cookie on the dashboard's own domain and forwards `X-Forwarded-For` unchanged.
-- `scripts/smoke-test.js` — end-to-end test (Node 18+, no packages). Needs `SEED_DEMO_DATA=true`; staging only.
+- `frontend/` — Next.js 14 App Router + Tailwind (brand palette only; **no red**) + the **CisTech Map** (MapLibre GL, OpenFreeMap tiles) with drawing, measurement and area-select tools. A server-side proxy (`app/api/[...path]`) keeps the refresh token in an httpOnly cookie on the dashboard's own domain and forwards `X-Forwarded-For` unchanged.
+- `scripts/smoke-test.js` — end-to-end test (Node 18+, no packages). Needs `SEED_PILOT_DATA=true` with `SEED_USER_PASSWORD`; pilot/staging only.
 - `mobile/` — officer app is next phase (see its README). APIs already accept `X-Device-Id`.
 - `docker-compose.yml` — postgres, redis, kafka, backend, worker, frontend. Health checks use Spring Actuator.
 
@@ -45,7 +61,7 @@ docker compose up -d --build
 
 For local HTTP set `COOKIE_SECURE=false`, `CORS_ORIGINS=http://localhost:3000`, `PUBLIC_API_URL=http://localhost:4000` and create `docker-compose.override.yml` publishing ports 3000 and 4000.
 
-Without Docker: Postgres with PostGIS + Redis, then `cd backend && ./mvnw -DskipTests package`, export the variables from `.env.example` (plus `JDBC_DATABASE_URL=jdbc:postgresql://localhost:5432/npf`, `DB_USER`, `POSTGRES_PASSWORD`, `REDIS_URL`), run `java -jar target/npf-erp.jar` and, for escalation, `NPF_ROLE=worker PORT=4001 FLYWAY_ENABLED=false java -jar target/npf-erp.jar`. Frontend: `cd frontend && npm ci && npm run build && npm start` with `BACKEND_INTERNAL_URL=http://localhost:4000`. Tests: `API_URL=http://localhost:4000 SUPER_ADMIN_EMAIL=... SUPER_ADMIN_PASSWORD=... DEMO_PASSWORD=... node scripts/smoke-test.js`.
+Without Docker: Postgres with PostGIS + Redis, then `cd backend && ./mvnw -DskipTests package`, export the variables from `.env.example` (plus `JDBC_DATABASE_URL=jdbc:postgresql://localhost:5432/npf`, `DB_USER`, `POSTGRES_PASSWORD`, `REDIS_URL`), run `java -jar target/npf-erp.jar` and, for escalation, `NPF_ROLE=worker PORT=4001 FLYWAY_ENABLED=false java -jar target/npf-erp.jar`. Frontend: `cd frontend && npm ci && npm run build && npm start` with `BACKEND_INTERNAL_URL=http://localhost:4000`. Tests: `API_URL=http://localhost:4000 SUPER_ADMIN_EMAIL=... SUPER_ADMIN_PASSWORD=... SEED_USER_PASSWORD=... node scripts/smoke-test.js`.
 
 ## Deploy on Coolify (Docker Compose build pack)
 
@@ -54,17 +70,17 @@ Dev URLs used as defaults: dashboard `https://npf.beuden.com.ng`, API `https://a
 1. Push this repo to a new private GitHub repo.
 2. Coolify › your project › **+ New Resource** › **Private Repository (GitHub App)** (or Deploy key) › pick the repo and branch.
 3. **Build Pack: Docker Compose**, compose file `/docker-compose.yml`.
-4. **Environment Variables** — set the *Required* values from `.env.example`: `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_ACCESS_SECRET`, `FIELD_ENCRYPTION_KEY`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`. Generate with `openssl rand -hex 32` (and `openssl rand -base64 32` for `FIELD_ENCRYPTION_KEY`). Keep `SEED_DEMO_DATA=false` in production. Defaults already match the dev URLs (`CORS_ORIGINS`, `PUBLIC_API_URL`, `TRUST_PROXY_HOPS=1`).
+4. **Environment Variables** — set the *Required* values from `.env.example`: `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_ACCESS_SECRET`, `FIELD_ENCRYPTION_KEY`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`. Generate with `openssl rand -hex 32` (and `openssl rand -base64 32` for `FIELD_ENCRYPTION_KEY`). For the pilot set `SEED_PILOT_DATA=true` and `SEED_USER_PASSWORD` (min 12 chars) once, then set `SEED_PILOT_DATA=false`. Defaults already match the dev URLs (`CORS_ORIGINS`, `PUBLIC_API_URL`, `TRUST_PROXY_HOPS=1`).
 5. **Domains**: on the `frontend` service `https://npf.beuden.com.ng:3000`; on the `backend` service `https://api.npf.beuden.com.ng:4000` (the `:port` is the container port Coolify routes to). No domains for postgres, redis, kafka or worker.
 6. **DNS (HostAfrica)**: create A records for `npf` and `api.npf` on `beuden.com.ng` pointing at the VPS IP. Coolify (Traefik) issues the Let's Encrypt certificates. `TRUST_PROXY_HOPS=1` (Traefik only); set 2 only if you later put Cloudflare's orange-cloud proxy in front.
 7. **Deploy**. The backend runs Flyway migrations and the idempotent seed, then starts (first start takes about 30–60 s; health checks allow for it). Watch the backend logs for `Super Admin created`. The worker starts after the backend is healthy.
 8. Open the dashboard, sign in as the Super Admin and enrol two-step login with an authenticator app. The platform starts in **Audited** mode.
-9. Optional (staging only, needs demo data): run `scripts/smoke-test.js` from any machine with Node 18+ against the API URL.
+9. Optional (pilot/staging only, needs pilot accounts): run `scripts/smoke-test.js` from any machine with Node 18+ against the API URL.
 
 **Operational rules**
 - **Never run `docker compose down -v`** or delete the `npf_pgdata` volume: it destroys the database. Use `docker compose down` / Coolify restart.
 - Back up `FIELD_ENCRYPTION_KEY` offline. Without it, encrypted fields cannot be recovered.
-- Migrations (Flyway) are additive only. Never edit an applied `V*.sql`; add a new `V2__...sql`.
+- Migrations (Flyway) are additive only. Never edit an applied `V*.sql`; add a new migration (e.g. `V3__...sql`).
 - Back up Postgres daily (`pg_dump` or pgBackRest) and test restores.
 
 ## Production hardening checklist (outside this pilot compose)

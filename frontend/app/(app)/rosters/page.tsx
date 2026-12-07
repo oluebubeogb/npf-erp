@@ -1,35 +1,75 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
-import { ErrorNote, Modal, NodeSelect, OrgNode, PageHeader, useApi } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { Avatar, Card, Empty, ErrorNote, Field, Modal, NodeSelect, OrgNode, PageHeader, SkeletonRows, useApi } from '@/components/ui';
 import { api, fmtTime } from '@/lib/api';
 
 interface Shift { id: string; role: string; startsAt: string; endsAt: string; personnel: { id: string; fullName: string; rank: string; forceNumber: string }; orgNode: { id: string; name: string } }
+const ROLE: Record<string, string> = { DUTY_DESK: 'Duty desk', RESPONDER: 'Responder', SUPERVISOR: 'Supervisor' };
+const t = (s: string) => new Date(s).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' });
+const day = (s: string) => { const d = new Date(s), n = new Date(); const k = (x: Date) => x.toDateString(); if (k(d) === k(n)) return 'Today'; const tm = new Date(n.getTime() + 86400_000); if (k(d) === k(tm)) return 'Tomorrow'; const y = new Date(n.getTime() - 86400_000); if (k(d) === k(y)) return 'Yesterday'; return d.toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', month: 'short' }); };
 
-export default function RostersPage() {
+function Inner() {
   const { me } = useAuth();
+  const params = useSearchParams();
   const { data, error, reload } = useApi<Shift[]>('/rosters/shifts');
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(params.get('new') === '1');
   const [err, setErr] = useState<string | null>(null);
   const now = Date.now();
-  const canEdit = me && ['SUPER_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO', 'UNIT_HEAD'].includes(me.role);
+  const canEdit = !!me && ['SUPER_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO', 'UNIT_HEAD'].includes(me.role);
   const live = (data ?? []).filter((s) => new Date(s.startsAt).getTime() <= now && new Date(s.endsAt).getTime() > now);
+  const groups = new Map<string, Shift[]>();
+  (data ?? []).forEach((s) => { const k = `${day(s.startsAt)}`; groups.set(k, [...(groups.get(k) ?? []), s]); });
+
   return (
     <div>
-      <PageHeader title="Duty rosters">{canEdit && <button className="btn-primary" onClick={() => setCreating(true)}>Add shift</button>}</PageHeader>
-      <ErrorNote error={error || err} />
-      <div className="card mb-4"><h2 className="h2 mb-2">On duty now <span className="badge bg-green text-white">{live.length}</span></h2>
-        {!live.length ? <p className="alert-warn">No one on duty in your scope — stations are not dispatch-ready.</p> : (
-          <div className="flex flex-wrap gap-2">{live.map((s) => <span key={s.id} className="rounded border border-green bg-green-50 px-2 py-1 text-sm">{s.personnel.rank} {s.personnel.fullName} · {s.orgNode.name} · {s.role.replace('_', ' ').toLowerCase()} · until {new Date(s.endsAt).toLocaleTimeString('en-NG', { timeStyle: 'short' })}</span>)}</div>
-        )}
-      </div>
-      <div className="card overflow-x-auto"><h2 className="h2 mb-2">Shifts (last 12h – next 48h)</h2>
-        <table className="table"><thead><tr><th>Officer</th><th>Station/unit</th><th>Role</th><th>Start</th><th>End</th><th /></tr></thead>
-          <tbody>{(data ?? []).map((s) => (
-            <tr key={s.id}><td>{s.personnel.rank} {s.personnel.fullName}</td><td>{s.orgNode.name}</td><td>{s.role.replace('_', ' ').toLowerCase()}</td><td>{fmtTime(s.startsAt)}</td><td>{fmtTime(s.endsAt)}</td>
-              <td>{canEdit && new Date(s.endsAt).getTime() > now && <button className="btn-ghost" onClick={async () => { try { await api(`/rosters/shifts/${s.id}/end`, { method: 'POST' }); void reload(); } catch (e) { setErr((e as Error).message); } }}>End</button>}</td></tr>
-          ))}</tbody></table>
+      <PageHeader title="Duty rosters" subtitle="Who is on duty, and when" icon="calendar">
+        {canEdit && <button className="btn-primary" onClick={() => setCreating(true)}><Icon name="plus" className="h-4 w-4" />Add shift</button>}
+      </PageHeader>
+      <div className="stack">
+        <ErrorNote error={error || err} />
+        <Card title={<span className="flex items-center gap-2">On duty now <span className="chip-green">{live.length}</span></span>} icon="live">
+          {!data ? <SkeletonRows rows={2} /> : !live.length ? <div className="alert-warn">No one is on duty in your area — stations are not ready to receive alerts.</div> : (
+            <div className="grid-cards sm:grid-cols-2 xl:grid-cols-3">
+              {live.map((s) => (
+                <div key={s.id} className="flex items-center gap-3 rounded-2xl border border-green-100 bg-green-50/60 p-3">
+                  <Avatar name={s.personnel.fullName} />
+                  <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-navy">{s.personnel.rank} {s.personnel.fullName}</div><div className="truncate text-xs text-gray-500">{s.orgNode.name} · {ROLE[s.role] ?? s.role.toLowerCase()}</div></div>
+                  <span className="chip-green shrink-0">until {t(s.endsAt)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+        <Card title="Shifts · last 12 h to next 48 h" icon="calendar">
+          {!data ? <SkeletonRows /> : !data.length ? <Empty icon="calendar" title="No shifts scheduled" /> : (
+            <div className="flex flex-col gap-5">
+              {[...groups.entries()].map(([d, list]) => (
+                <div key={d}>
+                  <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">{d}</div>
+                  <div className="flex flex-col divide-y divide-gray-100">
+                    {list.map((s) => {
+                      const start = new Date(s.startsAt).getTime(), end = new Date(s.endsAt).getTime();
+                      const state = end <= now ? 'Ended' : start <= now ? 'On duty' : 'Upcoming';
+                      return (
+                        <div key={s.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                          <div className="w-[112px] shrink-0 text-sm tabular-nums text-navy">{t(s.startsAt)} – {t(s.endsAt)}</div>
+                          <Avatar name={s.personnel.fullName} className="h-8 w-8 text-[10px]" />
+                          <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-navy">{s.personnel.rank} {s.personnel.fullName}</div><div className="truncate text-xs text-gray-500">{s.orgNode.name} · {ROLE[s.role] ?? s.role.toLowerCase()}</div></div>
+                          <span className={state === 'On duty' ? 'chip-green' : 'chip-gray'} title={fmtTime(s.startsAt)}>{state}</span>
+                          {canEdit && end > now && <button className="btn-quiet btn-sm" onClick={async () => { try { await api(`/rosters/shifts/${s.id}/end`, { method: 'POST' }); void reload(); } catch (e) { setErr((e as Error).message); } }}>End</button>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
       </div>
       {creating && <CreateShift onClose={() => setCreating(false)} onDone={() => { setCreating(false); void reload(); }} />}
     </div>
@@ -50,15 +90,17 @@ function CreateShift({ onClose, onDone }: { onClose: () => void; onDone: () => v
     catch (e) { setErr((e as Error).message); }
   }
   return (
-    <Modal title="Add shift" onClose={onClose}>
-      <ErrorNote error={err} />
-      <div className="flex flex-col gap-3">
-        <div><label className="label">Station / unit</label><NodeSelect nodes={nodes ?? []} types={['DIVISION', 'POST', 'UNIT', 'SPECIAL_FORMATION']} value={f.orgNodeId} onChange={(v) => setF({ ...f, orgNodeId: v })} /></div>
-        <div><label className="label">Officer</label><select className="input" value={f.personnelId} onChange={(e) => setF({ ...f, personnelId: e.target.value })}><option value="">Select…</option>{(people ?? []).map((p) => <option key={p.id} value={p.id}>{p.rank} {p.fullName} ({p.orgNode.name})</option>)}</select></div>
-        <div><label className="label">Role</label><select className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="DUTY_DESK">Duty desk</option><option value="RESPONDER">Responder</option><option value="SUPERVISOR">Supervisor</option></select></div>
-        <div className="grid grid-cols-2 gap-2"><div><label className="label">Start</label><input type="datetime-local" className="input" value={f.startsAt} onChange={(e) => setF({ ...f, startsAt: e.target.value })} /></div><div><label className="label">End</label><input type="datetime-local" className="input" value={f.endsAt} onChange={(e) => setF({ ...f, endsAt: e.target.value })} /></div></div>
-        <button className="btn-primary" disabled={!f.orgNodeId || !f.personnelId} onClick={save}>Save shift</button>
+    <Modal title="Add shift" subtitle="Put an officer on the duty roster" onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <ErrorNote error={err} />
+        <div><span className="label">Station / unit</span><NodeSelect nodes={nodes ?? []} types={['DIVISION', 'POST', 'UNIT', 'SPECIAL_FORMATION']} value={f.orgNodeId} onChange={(v) => setF({ ...f, orgNodeId: v })} /></div>
+        <Field label="Officer"><select className="input" value={f.personnelId} onChange={(e) => setF({ ...f, personnelId: e.target.value })}><option value="">Select…</option>{(people ?? []).map((p) => <option key={p.id} value={p.id}>{p.rank} {p.fullName} ({p.orgNode.name})</option>)}</select></Field>
+        <Field label="Role"><select className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="DUTY_DESK">Duty desk</option><option value="RESPONDER">Responder</option><option value="SUPERVISOR">Supervisor</option></select></Field>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Start"><input type="datetime-local" className="input" value={f.startsAt} onChange={(e) => setF({ ...f, startsAt: e.target.value })} /></Field><Field label="End"><input type="datetime-local" className="input" value={f.endsAt} onChange={(e) => setF({ ...f, endsAt: e.target.value })} /></Field></div>
+        <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.orgNodeId || !f.personnelId} onClick={save}>Save shift</button></div>
       </div>
     </Modal>
   );
 }
+
+export default function RostersPage() { return <Suspense><Inner /></Suspense>; }

@@ -17,7 +17,7 @@ import static ng.npf.erp.service.Notifier.map;
 /** Super Admin access modes (DIRECT / AUDITED) and timed zone entry. */
 @Service
 public class PlatformService {
-  public static final String MODE = "superAdminMode", ZONE_MINUTES = "zoneSessionMinutes";
+  public static final String MODE = "superAdminMode", ZONE_MINUTES = "zoneSessionMinutes", MAP_ATTRIBUTION = "mapAttribution";
   private final JdbcTemplate jdbc; private final Env env; private final ZoneSessionRepo zones; private final OrgNodeRepo nodes;
   private final UserRepo users; private final AuditService audit; private final EventsBus bus; private final Notifier notifier;
 
@@ -67,6 +67,25 @@ public class PlatformService {
     audit.record(new AuditService.Entry("platform.mode_changed").actor(u).target("PlatformSetting", MODE).reason(reason).data("from", prev, "to", mode));
     bus.emit("platform.mode", null, null, true, map("mode", mode));
     return map("mode", mode);
+  }
+
+  /** Map attribution line (bottom-right of every map). Stored as entered; browsers render it through an allow-list sanitiser. Blank = default. */
+  public Map<String, Object> mapAttribution() {
+    String v = setting(MAP_ATTRIBUTION);
+    String html = null;
+    if (v != null) { try { html = new com.fasterxml.jackson.databind.ObjectMapper().readValue(v, String.class); } catch (Exception e) { html = null; } }
+    return map("html", html == null ? "" : html);
+  }
+
+  public Map<String, Object> setMapAttribution(AuthUser u, String html) {
+    u.require("SUPER_ADMIN");
+    String clean = html == null ? "" : html.trim();
+    if (clean.length() > 2000) throw ApiException.bad("Keep the attribution under 2000 characters");
+    try { putSetting(MAP_ATTRIBUTION, new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(clean), u.id()); }
+    catch (Exception e) { throw ApiException.bad("Invalid text"); }
+    audit.record(new AuditService.Entry("platform.map_attribution_update").actor(u).target("PlatformSetting", MAP_ATTRIBUTION)
+        .data("value", clean.isEmpty() ? "reset to default" : clean.length() > 500 ? clean.substring(0, 500) : clean));
+    return map("html", clean);
   }
 
   public Map<String, Object> setZoneMinutes(AuthUser u, int minutes) {

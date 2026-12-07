@@ -9,6 +9,7 @@ import ng.npf.erp.domain.Domain.*;
 import ng.npf.erp.service.AuditService;
 import ng.npf.erp.service.AuthService;
 import ng.npf.erp.service.ScopeService;
+import ng.npf.erp.service.TwoFactorService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,12 +26,12 @@ public class UsersController {
   private static final String[] MANAGERS = {"SUPER_ADMIN", "ZONE_ADMIN", "COMMAND_ADMIN", "AREA_ADMIN", "DPO", "UNIT_HEAD"};
   static final String ROLES = "^(SUPER_ADMIN|ZONE_ADMIN|COMMAND_ADMIN|AREA_ADMIN|DPO|UNIT_HEAD|DISPATCHER|OFFICER|AUDITOR)$";
   private final UserRepo users; private final OrgNodeRepo nodes; private final PersonnelRepo personnel; private final SessionRepo sessions;
-  private final EntityManager em; private final AuditService audit; private final ScopeService scope; private final AuthService auth; private final PasswordEncoder encoder;
+  private final EntityManager em; private final AuditService audit; private final ScopeService scope; private final AuthService auth; private final PasswordEncoder encoder; private final TwoFactorService twoFactor;
 
   public UsersController(UserRepo users, OrgNodeRepo nodes, PersonnelRepo personnel, SessionRepo sessions, EntityManager em, AuditService audit,
-                         ScopeService scope, AuthService auth, PasswordEncoder encoder) {
+                         ScopeService scope, AuthService auth, PasswordEncoder encoder, TwoFactorService twoFactor) {
     this.users = users; this.nodes = nodes; this.personnel = personnel; this.sessions = sessions; this.em = em; this.audit = audit;
-    this.scope = scope; this.auth = auth; this.encoder = encoder;
+    this.scope = scope; this.auth = auth; this.encoder = encoder; this.twoFactor = twoFactor;
   }
 
   public record CreateDto(@NotBlank @Email @Size(max = 200) String email, @NotNull @Size(min = 2, max = 120) String fullName,
@@ -139,8 +140,9 @@ public class UsersController {
     Target t = target(admin, id);
     t.user().totpEnabled = false; t.user().totpSecretEnc = null; t.user().updatedAt = Instant.now();
     users.save(t.user());
+    int removed = twoFactor.deleteAll(id);
     sessions.revokeAll(id, Instant.now(), "totp_reset");
-    audit.record(new AuditService.Entry("user.totp_reset").actor(admin).target("User", id).scope(t.node().path).reason(d == null ? null : d.reason()).flagged(true));
+    audit.record(new AuditService.Entry("user.totp_reset").actor(admin).target("User", id).scope(t.node().path).reason(d == null ? null : d.reason()).flagged(true).data("recoveryCodesRemoved", removed));
     return map("ok", true);
   }
 }
