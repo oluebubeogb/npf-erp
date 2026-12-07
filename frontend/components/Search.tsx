@@ -132,7 +132,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
       <div className="flex h-full w-full flex-col overflow-hidden bg-white shadow-pop animate-scale-in sm:h-auto sm:max-h-[72vh] sm:max-w-2xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Search">
         <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
           <Icon name="search" className="h-5 w-5 text-royal" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="Search anything you can access…" className="h-10 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-gray-400" aria-label="Search" role="combobox" aria-expanded aria-controls="search-results" aria-activedescendant={`sr-${active}`} />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="Search anything you can access…" className="h-10 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-gray-400" aria-label="Search" role="combobox" aria-expanded aria-controls="search-results" aria-activedescendant={`sr-${active}`} />
           {loading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-200 border-t-royal" />}
           <button className="btn-quiet btn-sm" onClick={onClose}>Esc</button>
         </div>

@@ -1,4 +1,4 @@
-# NPF Station Emergency Response Platform — Pilot v0.0.2 (Spring Boot)
+# NPF Station Emergency Response Platform — Pilot v0.0.3 (Spring Boot)
 
 A pilot of the Nigeria Police Force station registry and emergency-response workflow: a verified register of stations and personnel, duty rosters, and one accountable flow from alert → dispatcher-confirmed routing → station acknowledgement → assignment → responder acceptance → closure, with configurable escalation and an append-only audit trail.
 
@@ -26,6 +26,12 @@ Full requirements: [`docs/NPF_Platform_Overview.md`](docs/NPF_Platform_Overview.
 | 2-step login | Guided setup (scan QR → enter code → save recovery codes). **10 single-use recovery codes**, Argon2-hashed, shown with copy/download/print and an "I've saved these" confirmation. Usable at login. New codes need an authenticator code; an admin reset removes them. All logged. |
 | CisTech Map | MapLibre map with right-side round controls (compass, zoom, locate, home, fullscreen) and a left toolbar (select, line, text, measure, area select, undo, redo, expand). Attribution "CisTech Map \| OpenFreeMap © OpenMapTiles Data from OpenStreetMap", editable by the Super Admin on Platform. |
 | Escalation page | Plain-language ladder Station → Division → Area → State → Zone → National with human timers ("after 3 min"). |
+
+## v0.0.3 changes
+
+- `V3__remove_leftover_pilot_seed_rows.sql`: cleans rows left by the earlier pilot seed in databases upgraded in place (accounts on the `.example` domain, `DEMO-` force numbers, "(sample)" labels). Deletes them where nothing depends on them; otherwise disables and renames them. Append-only audit and incident timeline are untouched. No effect on a clean database.
+- Security page: the "My device" and "Never share codes" cards are compact rows; icons have a default 18 px size so no icon can render oversized.
+- Type scale about 6–7% smaller sitewide. Form inputs stay 16 px on phones so iOS does not zoom.
 
 ## v0.0.2 changes
 

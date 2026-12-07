@@ -9,20 +9,19 @@ export function Logo({ size = 40, className = '' }: { size?: number; className?:
   return <img src={LOGO_SRC} width={size} height={size} alt="Nigeria Police Force crest" className={`shrink-0 select-none object-contain ${className}`} draggable={false} />;
 }
 
-/** Crest on a soft white disc, for dark (navy) backgrounds. */
+/**
+ * Crest for dark (navy) backgrounds, e.g. the sidebar. The logo already carries its own light circular
+ * badge, so no extra tile is drawn behind it.
+ */
 export function LogoBadge({ size = 44, className = '' }: { size?: number; className?: string }) {
-  return (
-    <span className={`grid shrink-0 place-items-center rounded-2xl bg-white shadow-sm ring-1 ring-white/20 ${className}`} style={{ width: size, height: size }}>
-      <Logo size={Math.round(size * 0.82)} />
-    </span>
-  );
+  return <Logo size={size} className={`drop-shadow-[0_2px_6px_rgba(0,0,0,.25)] ${className}`} />;
 }
 
 export function Wordmark({ dark = false }: { dark?: boolean }) {
   return (
     <div className="min-w-0 leading-tight">
       <div className={`text-[10.5px] font-semibold uppercase tracking-[.16em] ${dark ? 'text-yellow' : 'text-royal'}`}>Nigeria Police Force</div>
-      <div className={`truncate text-[14px] font-semibold ${dark ? 'text-white' : 'text-navy'}`}>Emergency Response</div>
+      <div className={`truncate text-[13px] font-semibold ${dark ? 'text-white' : 'text-navy'}`}>Emergency Response</div>
     </div>
   );
 }

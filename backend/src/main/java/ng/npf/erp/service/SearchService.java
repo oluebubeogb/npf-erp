@@ -60,14 +60,14 @@ public class SearchService {
         if (u.is(PERSONNEL_ROLES.toArray(String[]::new))) out.addAll(rows("officer", jdbc.queryForList(
             "SELECT * FROM (SELECT p.id::text AS id, p.full_name AS title, p.rank || ' · ' || p.force_number AS sub, n.name AS extra, " +
             "greatest(npf_match(p.full_name, string_to_array(?, '|')), npf_match(p.force_number, string_to_array(?, '|')), npf_match(p.rank, string_to_array(?, '|')) * 0.8) AS score " +
-            "FROM personnel p JOIN org_node n ON n.id = p.org_node_id WHERE n.path LIKE ANY(string_to_array(?, '|'))) x WHERE score >= ? ORDER BY score DESC, title LIMIT 6", T, T, T, L, MIN)));
+            "FROM personnel p JOIN org_node n ON n.id = p.org_node_id WHERE p.status <> 'INACTIVE' AND n.path LIKE ANY(string_to_array(?, '|'))) x WHERE score >= ? ORDER BY score DESC, title LIMIT 6", T, T, T, L, MIN)));
       }
       if (u.is(USER_ROLES.toArray(String[]::new))) {
         boolean all = u.is("SUPER_ADMIN", "AUDITOR");
         out.addAll(rows("user", jdbc.queryForList(
             "SELECT * FROM (SELECT au.id::text AS id, au.full_name AS title, au.email AS sub, au.role AS kind, n.name AS extra, " +
             "greatest(npf_match(au.full_name, string_to_array(?, '|')), npf_match(au.email, string_to_array(?, '|')), npf_match(replace(au.role, '_', ' '), string_to_array(?, '|')) * 0.8) AS score " +
-            "FROM app_user au JOIN org_node n ON n.id = au.scope_node_id WHERE (? OR n.path LIKE ?)) x WHERE score >= ? ORDER BY score DESC, title LIMIT 6",
+            "FROM app_user au JOIN org_node n ON n.id = au.scope_node_id WHERE au.email NOT LIKE 'former-pilot-%@invalid.local' AND (? OR n.path LIKE ?)) x WHERE score >= ? ORDER BY score DESC, title LIMIT 6",
             T, T, T, all, u.scopePath() + "%", MIN)));
       }
       if (u.is(AUDIT_ROLES.toArray(String[]::new))) {

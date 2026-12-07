@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { Icon } from '@/components/Icon';
-import { Logo } from '@/components/Logo';
 import { CodeInput, QrBlock, RecoveryCodes, Steps } from '@/components/TwoFactor';
 import { Card, ErrorNote, Notice, PageHeader, Skeleton, useApi } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -87,9 +86,22 @@ export default function SecurityPage() {
           </div>
         )}
 
-        <div className="grid-cards md:grid-cols-2">
-          <Link href="/session" className="card card-hover flex items-center gap-4"><span className="icon-tile"><Icon name="device" /></span><div className="flex-1"><div className="font-semibold text-navy">My device</div><div className="text-sm text-gray-500">One device at a time. See where you&apos;re signed in.</div></div><Icon name="chevronRight" className="text-gray-300" /></Link>
-          <div className="card flex items-center gap-4"><Logo size={40} /><div className="text-sm text-gray-500">Never share codes. NPF staff will never ask for them.</div></div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Link href="/session" className="group flex items-center gap-3 rounded-2xl border border-gray-200/80 bg-white px-4 py-3 shadow-card transition hover:border-gray-300 hover:shadow-lift">
+            <span className="icon-tile h-9 w-9 shrink-0 group-hover:icon-tile-active"><Icon name="device" className="h-[18px] w-[18px]" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-navy">My device</span>
+              <span className="block truncate text-xs text-gray-500">One device at a time. See where you&apos;re signed in.</span>
+            </span>
+            <Icon name="chevronRight" className="h-4 w-4 shrink-0 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-royal" />
+          </Link>
+          <div className="flex items-center gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/60 px-4 py-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-100 text-royal"><Icon name="shield" className="h-[18px] w-[18px]" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-navy">Never share codes</span>
+              <span className="block text-xs text-gray-600">NPF staff will never ask for your password or recovery codes.</span>
+            </span>
+          </div>
         </div>
       </div>
     </div>

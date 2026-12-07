@@ -61,7 +61,7 @@ public class UsersController {
   public List<Map<String, Object>> list(@AuthenticationPrincipal AuthUser u) {
     if (!u.is(MANAGERS) && !u.is("AUDITOR")) throw ApiException.forbidden("Your role cannot do this");
     boolean all = u.is("SUPER_ADMIN", "AUDITOR");
-    String q = "select u from AppUser u" + (all ? "" : " where u.scopeNodeId in (select n.id from OrgNode n where n.path like :pat)") + " order by u.fullName";
+    String q = "select u from AppUser u where u.email not like 'former-pilot-%@invalid.local'" + (all ? "" : " and u.scopeNodeId in (select n.id from OrgNode n where n.path like :pat)") + " order by u.fullName";
     var query = em.createQuery(q, AppUser.class).setMaxResults(1000);
     if (!all) query.setParameter("pat", u.scopePath() + "%");
     List<AppUser> rows = query.getResultList();

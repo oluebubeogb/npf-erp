@@ -36,7 +36,7 @@ function NavLinks({ items, path, onNavigate, unread }: { items: NavItem[]; path:
                 const on = isActive(n.href, path);
                 return (
                   <Link key={n.href} href={n.href} onClick={onNavigate} aria-current={on ? 'page' : undefined}
-                    className={`group flex min-h-[42px] items-center gap-3 rounded-xl px-2 text-[13.5px] font-medium transition duration-150 ${on ? 'bg-amber-100 text-royal shadow-sm' : 'text-white/65 hover:bg-white/[.06] hover:text-white'}`}>
+                    className={`group flex min-h-[42px] items-center gap-3 rounded-xl px-2 text-[12.5px] font-medium transition duration-150 ${on ? 'bg-amber-100 text-royal shadow-sm' : 'text-white/65 hover:bg-white/[.06] hover:text-white'}`}>
                     <span className={`grid h-8 w-8 place-items-center rounded-lg transition ${on ? 'bg-white text-royal' : 'bg-white/[.06] text-white/45 group-hover:text-white/80'}`}><Icon name={n.icon} className="h-[17px] w-[17px]" /></span>
                     <span className="flex-1 truncate">{n.label}</span>
                     {n.href === '/notifications' && unread > 0 && <span className={`rounded-full px-1.5 text-[11px] font-bold ${on ? 'bg-royal text-white' : 'bg-yellow text-ink'}`}>{unread}</span>}
@@ -146,7 +146,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           {zs && (
-            <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-[13px] md:px-6 ${zs.emergency ? 'bg-yellow text-ink' : 'bg-navy text-white'}`}>
+            <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-[12px] md:px-6 ${zs.emergency ? 'bg-yellow text-ink' : 'bg-navy text-white'}`}>
               <span className="inline-flex items-center gap-1.5 font-semibold"><Icon name="zone" className="h-4 w-4" />{zs.emergency ? 'Emergency zone entry' : 'Zone entry'}: {zs.zoneName}</span>
               <span className="tabular-nums opacity-90"><Icon name="clock" className="mr-1 inline h-3.5 w-3.5" />{left} left</span>
               <span className="hidden truncate opacity-80 md:inline">Reason: {zs.reason || 'not yet recorded'} · all actions audited</span>

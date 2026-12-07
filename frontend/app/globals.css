@@ -110,3 +110,8 @@ body { @apply bg-gray-50 text-ink antialiased; font-feature-settings: "cv11", "s
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
 .kbd { @apply mr-1 rounded border border-gray-200 bg-gray-50 px-1 py-px font-sans text-[10px] font-semibold text-gray-500; }
+
+/* iOS zooms into inputs smaller than 16px: keep form controls at 16px on phones. */
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px !important; }
+}

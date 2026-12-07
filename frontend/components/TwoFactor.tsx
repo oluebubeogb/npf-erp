@@ -67,7 +67,7 @@ export function RecoveryCodes({ codes, account, onDone, doneLabel = 'Continue' }
       <div className="alert-warn mb-4"><Icon name="key" className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" /><span>Save these now. They are shown only once. Each code signs you in once if you lose your phone.</span></div>
       <div className="print-area">
         <div className="mb-2 hidden text-sm font-semibold print:block">NPF Emergency Response — recovery codes{account ? ` (${account})` : ''}</div>
-        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-gray-200 bg-gray-50 p-4 font-mono text-[15px] font-semibold tracking-wider text-navy">
+        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-gray-200 bg-gray-50 p-4 font-mono text-[14px] font-semibold tracking-wider text-navy">
           {codes.map((c, i) => <div key={c} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-sm"><span className="w-4 text-[11px] font-normal text-gray-400">{i + 1}</span>{c}</div>)}
         </div>
       </div>

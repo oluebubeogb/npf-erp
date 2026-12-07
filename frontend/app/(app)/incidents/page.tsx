@@ -200,14 +200,14 @@ function IncidentDetail({ id, onClose, onChanged, canRoute, canSupervise }: { id
         <ErrorNote error={err} />
         <div className="grid-cards md:grid-cols-2">
           <div className="flex flex-col gap-4 text-sm">
-            <p className="text-[15px] leading-relaxed text-ink">{inc.description}</p>
-            <div className="grid grid-cols-1 gap-2 rounded-2xl bg-gray-50 p-3.5 text-[13px]">
+            <p className="text-[14px] leading-relaxed text-ink">{inc.description}</p>
+            <div className="grid grid-cols-1 gap-2 rounded-2xl bg-gray-50 p-3.5 text-[12px]">
               <div className="flex gap-2"><Icon name="pin" className="h-4 w-4 shrink-0 text-gray-400" /><span>{inc.address || 'No address'}{inc.lat != null && <span className="text-gray-400"> · {inc.lat.toFixed(5)}, {inc.lng!.toFixed(5)}</span>}</span></div>
               <div className="flex gap-2"><Icon name="station" className="h-4 w-4 shrink-0 text-gray-400" /><span>{inc.ownerStation?.name ?? 'Not routed yet'}{inc.overrideReason && <span className="text-gray-500"> · override: {inc.overrideReason}</span>}</span></div>
             </div>
 
             {inc.status === 'AWAITING_ACK' && me?.role !== 'AUDITOR' && (
-              <button className="btn-urgent h-12 text-[15px]" onClick={() => act(() => api(`/incidents/${id}/acknowledge`, { method: 'POST' }), 'Acknowledged')}><Icon name="check" className="h-5 w-5" />Acknowledge for station</button>
+              <button className="btn-urgent h-12 text-[14px]" onClick={() => act(() => api(`/incidents/${id}/acknowledge`, { method: 'POST' }), 'Acknowledged')}><Icon name="check" className="h-5 w-5" />Acknowledge for station</button>
             )}
 
             {canRoute && ['RECEIVED', 'UNDER_TRIAGE', 'AWAITING_ACK'].includes(inc.status) && (
@@ -287,7 +287,7 @@ function IncidentDetail({ id, onClose, onChanged, canRoute, canSupervise }: { id
                   {inc.events.map((e) => (
                     <li key={e.id} className="mb-4 ml-5">
                       <span className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full bg-royal ring-4 ring-white" />
-                      <div className="text-[13px] font-medium capitalize text-navy">{e.type.replace(/_/g, ' ').toLowerCase()}</div>
+                      <div className="text-[12px] font-medium capitalize text-navy">{e.type.replace(/_/g, ' ').toLowerCase()}</div>
                       <div className="text-[11px] text-gray-400">{fmtTime(e.createdAt)}</div>
                       {e.data && <div className="mt-0.5 text-xs text-gray-600">{Object.entries(e.data).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `${k.replace(/([A-Z])/g, ' $1').toLowerCase()}: ${v}`).join(' · ')}</div>}
                     </li>

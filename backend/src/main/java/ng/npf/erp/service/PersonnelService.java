@@ -50,7 +50,7 @@ public class PersonnelService {
       scope.check(access, node.path);
       pattern = node.path + "%";
     }
-    List<Personnel> rows = em.createQuery("select p from Personnel p where p.orgNodeId in (select n.id from OrgNode n where n.path like :pat) order by p.fullName", Personnel.class)
+    List<Personnel> rows = em.createQuery("select p from Personnel p where p.status <> 'INACTIVE' and p.orgNodeId in (select n.id from OrgNode n where n.path like :pat) order by p.fullName", Personnel.class)
         .setParameter("pat", pattern).setMaxResults(1000).getResultList();
     Map<UUID, OrgNode> nodeMap = new HashMap<>();
     nodes.findAllById(rows.stream().map(p -> p.orgNodeId).distinct().toList()).forEach(n -> nodeMap.put(n.id, n));

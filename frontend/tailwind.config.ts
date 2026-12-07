@@ -20,6 +20,17 @@ const config: Config = {
       gray: { 25: '#FBFBFD', 50: '#F7F8FB', 100: '#EEF0F5', 200: '#DDE1EA', 300: '#C4CAD6', 400: '#8E97A8', 500: '#646D80', 600: '#474F60', 700: '#2E3442' },
     },
     extend: {
+      // Sitewide type scale, about 6-7% smaller than Tailwind defaults (user request).
+      fontSize: {
+        xs: ['0.7rem', { lineHeight: '1rem' }],
+        sm: ['0.82rem', { lineHeight: '1.2rem' }],
+        base: ['0.9375rem', { lineHeight: '1.4rem' }],
+        lg: ['1.05rem', { lineHeight: '1.6rem' }],
+        xl: ['1.17rem', { lineHeight: '1.65rem' }],
+        '2xl': ['1.4rem', { lineHeight: '1.9rem' }],
+        '3xl': ['1.75rem', { lineHeight: '2.1rem' }],
+        '4xl': ['2.1rem', { lineHeight: '2.4rem' }],
+      },
       fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'] },
       borderRadius: { xl: '14px', '2xl': '18px' },
       boxShadow: {

@@ -70,9 +70,9 @@ export default function LoginPage() {
         <div className="absolute inset-0 bg-[radial-gradient(90%_70%_at_10%_0%,#20266B_0%,transparent_60%),radial-gradient(70%_60%_at_100%_100%,#0E0E80_0%,transparent_60%)]" />
         <div className="relative flex items-center gap-3 text-sm font-semibold uppercase tracking-[.18em] text-yellow">Nigeria Police Force</div>
         <div className="relative animate-fade-up">
-          <div className="mb-8 grid h-28 w-28 place-items-center rounded-[28px] bg-white shadow-pop"><Logo size={96} /></div>
+          <Logo size={112} className="mb-8 drop-shadow-[0_8px_24px_rgba(0,0,0,.35)]" />
           <h1 className="text-4xl font-semibold leading-tight tracking-tight">Station Emergency<br />Response Platform</h1>
-          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/65">Every alert routed to the right station, acknowledged in time, and escalated up the chain of command when it is not.</p>
+          <p className="mt-4 max-w-md text-[14px] leading-relaxed text-white/65">Every alert routed to the right station, acknowledged in time, and escalated up the chain of command when it is not.</p>
         </div>
         <div className="relative">
           <div className="mb-4 flex h-1.5 w-40 overflow-hidden rounded-full"><span className="flex-1 bg-royal" /><span className="flex-1 bg-yellow" /><span className="flex-1 bg-green" /></div>
@@ -118,7 +118,7 @@ export default function LoginPage() {
                 <div className="mt-5"><span className="label">Code from the app</span><CodeInput value={code} onChange={setCode} autoFocus={false} /></div>
               </>)}
 
-              <button className="btn-primary mt-5 h-12 w-full text-[15px]" disabled={busy}>
+              <button className="btn-primary mt-5 h-12 w-full text-[14px]" disabled={busy}>
                 {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : step === 'password' ? 'Sign in' : 'Verify'}
               </button>
               {step === 'totp' && <button type="button" className="btn-quiet mt-2 w-full" onClick={() => { setStep('recovery'); setError(null); }}><Icon name="key" className="h-4 w-4" />Lost your phone? Use a recovery code</button>}
