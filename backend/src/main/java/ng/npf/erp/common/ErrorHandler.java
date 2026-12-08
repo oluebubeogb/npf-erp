@@ -1,5 +1,6 @@
 package ng.npf.erp.common;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** Error body: {statusCode, message, error} (message may be a list for validation errors). */
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @RestControllerAdvice
 public class ErrorHandler {
   private static final Logger log = LoggerFactory.getLogger(ErrorHandler.class);

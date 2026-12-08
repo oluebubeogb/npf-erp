@@ -14,9 +14,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 WORKDIR /app
 COPY --from=build /npf-erp.jar /app/npf-erp.jar
 USER npf
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+# Defaults when run without compose; docker-compose.yml overrides this per service (BACKEND_JAVA_OPTS / WORKER_JAVA_OPTS).
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:MaxMetaspaceSize=192m -Xss512k -XX:+ExitOnOutOfMemoryError"
 EXPOSE 4000
-# Same image runs the API (NPF_ROLE=api, default) and the escalation worker (NPF_ROLE=worker, PORT=4001).
+# Same image runs the API (NPF_ROLE=api, default) and the escalation worker (NPF_ROLE=worker, headless).
+# The worker has no web server: it touches /tmp/npf-worker-alive after each poll. Every other role is checked over HTTP.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=8 \
-  CMD curl -fsS "http://localhost:${PORT:-4000}/actuator/health/readiness" || exit 1
+  CMD if [ "$NPF_ROLE" = "worker" ]; then test $(( $(date +%s) - $(stat -c %Y /tmp/npf-worker-alive) )) -lt 90; \
+      else curl -fsS "http://localhost:${PORT:-4000}/actuator/health/readiness"; fi || exit 1
 ENTRYPOINT ["java", "-jar", "/app/npf-erp.jar"]

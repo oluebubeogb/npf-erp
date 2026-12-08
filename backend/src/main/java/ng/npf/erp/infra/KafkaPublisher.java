@@ -37,7 +37,7 @@ public class KafkaPublisher {
   public String status() { return env.kafkaEnabled ? (connected ? "connected" : "unavailable") : "disabled"; }
 
   /** Checks the broker (and creates topics) at start-up and every 30 s. */
-  @Scheduled(initialDelay = 1000, fixedDelay = 30000)
+  @Scheduled(initialDelay = 1000, fixedDelayString = "#{${KAFKA_PROBE_SECONDS:30} * 1000}")
   public void probe() {
     if (!env.kafkaEnabled) return;
     Map<String, Object> cfg = new HashMap<>();

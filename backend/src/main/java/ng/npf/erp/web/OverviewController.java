@@ -1,5 +1,6 @@
 package ng.npf.erp.web;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import ng.npf.erp.common.AuthUser;
 import ng.npf.erp.service.IncidentsService;
 import ng.npf.erp.service.ScopeService;
@@ -13,6 +14,7 @@ import java.util.*;
 
 import static ng.npf.erp.service.Notifier.map;
 
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @RestController
 public class OverviewController {
   private static final String OPEN = "('RECEIVED','UNDER_TRIAGE','ROUTED','AWAITING_ACK','ACKNOWLEDGED','ASSIGNED','EN_ROUTE','ON_SCENE')";

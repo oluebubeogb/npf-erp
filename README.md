@@ -1,4 +1,4 @@
-# NPF Station Emergency Response Platform — Pilot v0.0.4 (Spring Boot)
+# NPF Station Emergency Response Platform — Pilot v0.0.7 (Spring Boot)
 
 A pilot of the Nigeria Police Force station registry and emergency-response workflow: a verified register of stations and personnel, duty rosters, and one accountable flow from alert → dispatcher-confirmed routing → station acknowledgement → assignment → responder acceptance → closure, with configurable escalation and an append-only audit trail.
 
@@ -26,6 +26,26 @@ Full requirements: [`docs/NPF_Platform_Overview.md`](docs/NPF_Platform_Overview.
 | 2-step login | Guided setup (scan QR → enter code → save recovery codes). **10 single-use recovery codes**, Argon2-hashed, shown with copy/download/print and an "I've saved these" confirmation. Usable at login. New codes need an authenticator code; an admin reset removes them. All logged. |
 | CisTech Map | MapLibre map with right-side round controls (compass, zoom, locate, home, fullscreen) and a left toolbar (select, line, text, measure, area select, undo, redo, expand). Attribution "CisTech Map \| OpenFreeMap © OpenMapTiles Data from OpenStreetMap", editable by the Super Admin on Platform. |
 | Escalation page | Plain-language ladder Station → Division → Area → State → Zone → National with human timers ("after 3 min"). |
+
+## v0.0.7 changes (memory and scale)
+
+- **Lower idle memory, same behaviour.** Backend and worker JVMs now size their heap from the container limit (backend about 384 MB, worker about 192 MB), cap metaspace, code cache, direct memory and thread stacks, and return unused heap while idle. Backend uses G1 with string de-duplication; the worker uses the serial collector, C1 only and lazy bean creation. Both exit on out-of-memory so Docker restarts them cleanly.
+- **Headless worker.** `NPF_ROLE=worker` no longer starts Tomcat, the WebSocket stack, controllers or the security filter chain. It still runs the escalation poller. Its health check reads a heartbeat file (`/tmp/npf-worker-alive`) that the poller touches after every successful poll.
+- **Right-sized pools.** Hikari 10 (worker 4) with idle trimming; Tomcat connection cap and accept queue; response compression; smaller Hibernate plan cache and Kafka producer buffer. Virtual threads stay on.
+- **Bounded in-memory state.** Rate-limit buckets are swept when idle (and capped); WebSocket sockets are capped per instance.
+- **Kafka, Postgres, Redis tuned.** Kafka heap 128 to 256 MB, 7-day retention, 64 MB segments, fewer threads. Postgres `shared_buffers`, `max_connections`, `work_mem` set and JIT off. Redis `maxmemory` 128 MB with `noeviction` (Redis only carries live-update pub/sub; sessions and tokens are in Postgres).
+- **Memory limits on every service**, all adjustable with env vars. See "Scaling for production" below and the "Memory & scaling" section of `.env.example`.
+
+## Scaling for production
+
+Every memory, heap, pool and limit setting is an env var with a pilot-sized default; set them in Coolify (Environment Variables). `.env.example` lists each one with the pilot value next to a suggested prod value for several thousand users.
+
+1. **Raise the container limits first** (`BACKEND_MEM_LIMIT`, `POSTGRES_MEM_LIMIT`, `KAFKA_MEM_LIMIT`, and so on). The backend and worker heaps follow the limit (60% and 50%), so no JVM flags need touching. Pass your own `BACKEND_JAVA_OPTS` / `WORKER_JAVA_OPTS` only for custom tuning.
+2. **Keep the database connections in balance:** `PG_MAX_CONNECTIONS` must be above (backend replicas x `DB_POOL_SIZE`) + `WORKER_DB_POOL_SIZE` + about 10. Past about 200 connections, put PgBouncer in front of Postgres rather than raising it further. Raise `PG_SHARED_BUFFERS` to about 25% of the Postgres limit.
+3. **Concurrent users** are bounded by the DB pool and `TOMCAT_MAX_CONNECTIONS` (requests run on virtual threads, so `TOMCAT_THREADS_MAX` only matters if you turn those off with `SPRING_THREADS_VIRTUAL_ENABLED=false`). Open live sockets are capped per instance by `WS_MAX_CONNECTIONS`; each costs a few KB idle.
+4. **Run more than one backend** when one instance saturates (add replicas behind the proxy; live updates already fan out through Redis, sessions are in Postgres). One worker is enough; several are safe because escalation is a conditional update.
+5. **Kafka** is a single broker that only receives events. Raise `KAFKA_HEAP_OPTS` and `KAFKA_MEM_LIMIT` together; use retention (`KAFKA_LOG_RETENTION_HOURS`) and the disk size to control storage. Three brokers belong with the scale-out step in the hardening checklist.
+6. **Watch** the memory graph in Coolify after each change; if a container sits near its limit under load, raise that limit and its heap, not just one of them.
 
 ## v0.0.6 changes
 

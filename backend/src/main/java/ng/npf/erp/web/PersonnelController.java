@@ -1,5 +1,6 @@
 package ng.npf.erp.web;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import ng.npf.erp.common.AuthUser;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @RestController
 @RequestMapping("/personnel")
 public class PersonnelController {

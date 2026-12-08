@@ -1,5 +1,6 @@
 package ng.npf.erp.web;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import ng.npf.erp.common.AuthUser;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @RestController
 @RequestMapping("/stations")
 public class StationsController {

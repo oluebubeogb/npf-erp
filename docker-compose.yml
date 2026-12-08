@@ -2,6 +2,9 @@
 # All secrets come from environment variables set in Coolify. No ports are published to the host;
 # Coolify's proxy routes the domains you assign to `frontend` (port 3000) and `backend` (port 4000).
 # NEVER run `docker compose down -v` — it deletes the database volume.
+#
+# Memory and scale: every heap, pool and memory limit below is an env var with a pilot-sized default
+# (see the "Memory & scaling" section of .env.example for the pilot and production values).
 
 services:
   postgres:
@@ -11,6 +14,23 @@ services:
       POSTGRES_USER: npf
       POSTGRES_DB: npf
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    # Pilot-sized tuning; raise via the PG_* variables for production. Keep PG_MAX_CONNECTIONS above
+    # (backend replicas x DB_POOL_SIZE + worker pool + ~10).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-64MB}
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-50}
+      - -c
+      - work_mem=${PG_WORK_MEM:-4MB}
+      - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-32MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-256MB}
+      - -c
+      - jit=off
+    mem_limit: ${POSTGRES_MEM_LIMIT:-512m}
     volumes:
       - npf_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +42,11 @@ services:
   redis:
     image: redis:7.4.1-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    # Redis only carries live-update pub/sub and nothing else (sessions and tokens live in Postgres), so a small
+    # cap is safe. noeviction means it never silently drops a key.
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}",
+              "--maxmemory", "${REDIS_MAXMEMORY:-128mb}", "--maxmemory-policy", "noeviction"]
+    mem_limit: ${REDIS_MEM_LIMIT:-192m}
     volumes:
       - npf_redis:/data
     healthcheck:
@@ -49,8 +73,17 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
       KAFKA_LOG_DIRS: /var/lib/kafka/data
-      KAFKA_LOG_RETENTION_HOURS: ${KAFKA_LOG_RETENTION_HOURS:-720}
-      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      KAFKA_LOG_RETENTION_HOURS: ${KAFKA_LOG_RETENTION_HOURS:-168}
+      KAFKA_LOG_SEGMENT_BYTES: ${KAFKA_LOG_SEGMENT_BYTES:-67108864}
+      KAFKA_LOG_RETENTION_BYTES: ${KAFKA_LOG_RETENTION_BYTES:--1}
+      KAFKA_NUM_NETWORK_THREADS: ${KAFKA_NUM_NETWORK_THREADS:-2}
+      KAFKA_NUM_IO_THREADS: ${KAFKA_NUM_IO_THREADS:-4}
+      KAFKA_NUM_RECOVERY_THREADS_PER_DATA_DIR: 1
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 3
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS:--Xms128m -Xmx256m}
+      KAFKA_JVM_PERFORMANCE_OPTS: ${KAFKA_JVM_PERFORMANCE_OPTS:--XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -Xss512k -XX:+ExitOnOutOfMemoryError -Djava.awt.headless=true}
+    mem_limit: ${KAFKA_MEM_LIMIT:-512m}
     volumes:
       - npf_kafka:/var/lib/kafka/data
     healthcheck:
@@ -74,6 +107,21 @@ services:
     environment: &backend_env
       NPF_ROLE: api
       PORT: 4000
+      # JVM: heap is a share of the container limit (60% of BACKEND_MEM_LIMIT = about 384 MB at the default).
+      JAVA_TOOL_OPTIONS: ${BACKEND_JAVA_OPTS:--XX:InitialRAMPercentage=15 -XX:MaxRAMPercentage=60 -XX:+UseG1GC -XX:+UseStringDeduplication -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m -Xss512k -XX:G1PeriodicGCInterval=120000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:+ExitOnOutOfMemoryError}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
+      DB_POOL_IDLE_TIMEOUT_MS: ${DB_POOL_IDLE_TIMEOUT_MS:-120000}
+      TOMCAT_THREADS_MAX: ${TOMCAT_THREADS_MAX:-100}
+      TOMCAT_THREADS_MIN_SPARE: ${TOMCAT_THREADS_MIN_SPARE:-4}
+      TOMCAT_ACCEPT_COUNT: ${TOMCAT_ACCEPT_COUNT:-200}
+      TOMCAT_MAX_CONNECTIONS: ${TOMCAT_MAX_CONNECTIONS:-4096}
+      SERVER_COMPRESSION: ${SERVER_COMPRESSION:-true}
+      WS_MAX_CONNECTIONS: ${WS_MAX_CONNECTIONS:-10000}
+      RATE_LIMIT_MAX_BUCKETS: ${RATE_LIMIT_MAX_BUCKETS:-50000}
+      HIBERNATE_QUERY_PLAN_CACHE: ${HIBERNATE_QUERY_PLAN_CACHE:-64}
+      KAFKA_PRODUCER_BUFFER_BYTES: ${KAFKA_PRODUCER_BUFFER_BYTES:-8388608}
+      KAFKA_PROBE_SECONDS: ${KAFKA_PROBE_SECONDS:-30}
       JDBC_DATABASE_URL: jdbc:postgresql://postgres:5432/npf
       DB_USER: npf
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -102,6 +150,7 @@ services:
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
       SEED_EMAIL_DOMAIN: ${SEED_EMAIL_DOMAIN:-beuden.com.ng}
       SUPER_ADMIN_NAME: ${SUPER_ADMIN_NAME:-Force Headquarters Super Admin}
+    mem_limit: ${BACKEND_MEM_LIMIT:-640m}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:4000/actuator/health/readiness || exit 1"]
       interval: 15s
@@ -120,10 +169,17 @@ services:
     environment:
       <<: *backend_env
       NPF_ROLE: worker
-      PORT: 4001
       FLYWAY_ENABLED: "false"
+      # Headless: no web server, no WebSocket, no controllers; beans are created on first use (the poller starts eagerly).
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+      SPRING_MAIN_LAZY_INITIALIZATION: ${WORKER_LAZY_INIT:-true}
+      JAVA_TOOL_OPTIONS: ${WORKER_JAVA_OPTS:--XX:InitialRAMPercentage=10 -XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=32m -Xss512k -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError}
+      DB_POOL_SIZE: ${WORKER_DB_POOL_SIZE:-4}
+      DB_POOL_MIN_IDLE: ${WORKER_DB_POOL_MIN_IDLE:-1}
+    mem_limit: ${WORKER_MEM_LIMIT:-384m}
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:4001/actuator/health/readiness || exit 1"]
+      # No HTTP port: the poller touches /tmp/npf-worker-alive after every successful poll.
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/npf-worker-alive) )) -lt ${WORKER_HEALTH_MAX_AGE_SECONDS:-90}"]
       interval: 15s
       timeout: 5s
       retries: 8
@@ -146,6 +202,8 @@ services:
       MAP_CENTER_LAT: ${MAP_CENTER_LAT:-9.0579}
       MAP_CENTER_LNG: ${MAP_CENTER_LNG:-7.4951}
       MAP_ZOOM: ${MAP_ZOOM:-12}
+      NODE_OPTIONS: --max-old-space-size=${FRONTEND_NODE_HEAP_MB:-192}
+    mem_limit: ${FRONTEND_MEM_LIMIT:-384m}
 
 volumes:
   npf_pgdata:

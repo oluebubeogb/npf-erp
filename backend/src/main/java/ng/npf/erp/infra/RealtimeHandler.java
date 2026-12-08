@@ -43,7 +43,11 @@ public class RealtimeHandler extends TextWebSocketHandler implements MessageList
 
   public RealtimeHandler(AuthFilter auth, ScopeService scope, Env env) { this.auth = auth; this.scope = scope; this.env = env; }
 
+  /** Hard cap on open sockets per instance (each holds up to a 256 KB send buffer). Env WS_MAX_CONNECTIONS. */
+  private static final int MAX_SOCKETS = Integer.parseInt(System.getenv().getOrDefault("WS_MAX_CONNECTIONS", "10000"));
+
   @Override public void afterConnectionEstablished(WebSocketSession s) {
+    if (sockets.size() >= MAX_SOCKETS) { try { s.close(CloseStatus.SERVICE_OVERLOAD); } catch (Exception ignored) {} return; }
     s.setTextMessageSizeLimit(16 * 1024);
     sockets.put(s.getId(), new ConcurrentWebSocketSessionDecorator(s, 5000, 256 * 1024));
     opened.put(s.getId(), Instant.now());

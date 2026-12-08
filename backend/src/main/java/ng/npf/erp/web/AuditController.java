@@ -1,5 +1,6 @@
 package ng.npf.erp.web;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import ng.npf.erp.common.AuthUser;
 import ng.npf.erp.common.Crypto;
 import ng.npf.erp.service.AuditService;
@@ -13,6 +14,7 @@ import java.util.*;
 import static ng.npf.erp.service.Notifier.map;
 
 /** Read-only. There is intentionally no update or delete route for audit events. */
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @RestController
 @RequestMapping("/audit")
 public class AuditController {

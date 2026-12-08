@@ -1,5 +1,6 @@
 package ng.npf.erp.web;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import ng.npf.erp.infra.KafkaPublisher;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,6 +12,7 @@ import java.util.Map;
 
 import static ng.npf.erp.service.Notifier.map;
 
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @RestController
 public class HealthController {
   private final JdbcTemplate jdbc; private final KafkaPublisher kafka;

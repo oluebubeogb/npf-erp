@@ -10,6 +10,8 @@ RUN npm run build
 FROM node:20.18.1-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Default heap cap; docker-compose.yml sets it from FRONTEND_NODE_HEAP_MB.
+ENV NODE_OPTIONS=--max-old-space-size=192
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public

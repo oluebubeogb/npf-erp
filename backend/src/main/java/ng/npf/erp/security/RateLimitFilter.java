@@ -1,5 +1,6 @@
 package ng.npf.erp.security;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
@@ -18,16 +19,28 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Per-client-IP token buckets (Bucket4j): a global limit plus stricter limits on login and refresh. In-memory per instance. */
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
   private final Env env;
-  private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+  /** One entry per client IP and limit class. Idle entries are swept every minute (a bucket idle for 2 minutes is full again anyway), plus a hard cap. */
+  private record Entry(Bucket bucket, long[] lastUsed) {}
+  private final Map<String, Entry> buckets = new ConcurrentHashMap<>();
+  private static final int MAX_BUCKETS = Integer.getInteger("npf.rate.maxBuckets", Integer.parseInt(System.getenv().getOrDefault("RATE_LIMIT_MAX_BUCKETS", "50000")));
   public RateLimitFilter(Env env) { this.env = env; }
 
+  @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
+  void sweep() {
+    long cutoff = System.nanoTime() - Duration.ofMinutes(2).toNanos();
+    buckets.entrySet().removeIf((e) -> e.getValue().lastUsed()[0] - cutoff < 0);
+  }
+
   private Bucket bucket(String key, int perMinute) {
-    if (buckets.size() > 100_000) buckets.clear();
-    return buckets.computeIfAbsent(key, k -> Bucket.builder()
-        .addLimit(Bandwidth.builder().capacity(perMinute).refillIntervally(perMinute, Duration.ofMinutes(1)).build()).build());
+    if (buckets.size() > MAX_BUCKETS) buckets.clear();
+    Entry e = buckets.computeIfAbsent(key, k -> new Entry(Bucket.builder()
+        .addLimit(Bandwidth.builder().capacity(perMinute).refillIntervally(perMinute, Duration.ofMinutes(1)).build()).build(), new long[1]));
+    e.lastUsed()[0] = System.nanoTime();
+    return e.bucket();
   }
 
   @Override

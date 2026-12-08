@@ -1,5 +1,6 @@
 package ng.npf.erp.security;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -29,6 +30,7 @@ import java.util.UUID;
  * revocation or forced logout takes effect immediately) and that X-Device-Id matches the device the
  * session was issued to. Applies the auditor read-only rule.
  */
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @Component
 public class AuthFilter extends OncePerRequestFilter {
   private final JwtService jwt; private final SessionRepo sessions; private final UserRepo users; private final OrgNodeRepo nodes; private final Env env;

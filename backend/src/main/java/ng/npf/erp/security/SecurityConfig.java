@@ -1,5 +1,6 @@
 package ng.npf.erp.security;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import jakarta.servlet.http.HttpServletResponse;
 import ng.npf.erp.common.Env;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -23,7 +24,7 @@ public class SecurityConfig {
   /** Argon2id (Bouncy Castle): 19 MiB memory, 2 iterations, 1 lane (OWASP minimum profile). */
   @Bean PasswordEncoder passwordEncoder() { return new Argon2PasswordEncoder(16, 32, 1, 19456, 2); }
 
-  @Bean
+  @Bean @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
   SecurityFilterChain chain(HttpSecurity http, AuthFilter auth, RateLimitFilter rate, Env env) throws Exception {
     http.csrf(c -> c.disable()) // bearer tokens; refresh cookie is SameSite=Strict
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -58,6 +59,6 @@ public class SecurityConfig {
   }
 
   // the filters are added to the security chain only, not as plain servlet filters
-  @Bean FilterRegistrationBean<AuthFilter> noAutoAuth(AuthFilter f) { var r = new FilterRegistrationBean<>(f); r.setEnabled(false); return r; }
-  @Bean FilterRegistrationBean<RateLimitFilter> noAutoRate(RateLimitFilter f) { var r = new FilterRegistrationBean<>(f); r.setEnabled(false); return r; }
+  @Bean @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET) FilterRegistrationBean<AuthFilter> noAutoAuth(AuthFilter f) { var r = new FilterRegistrationBean<>(f); r.setEnabled(false); return r; }
+  @Bean @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET) FilterRegistrationBean<RateLimitFilter> noAutoRate(RateLimitFilter f) { var r = new FilterRegistrationBean<>(f); r.setEnabled(false); return r; }
 }

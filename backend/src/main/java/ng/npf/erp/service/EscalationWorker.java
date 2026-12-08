@@ -55,9 +55,16 @@ public class EscalationWorker {
         if (rule.isEmpty() || now.isBefore(inc.routedAt.plusSeconds(rule.get().afterSeconds))) continue;
         try { escalate(inc, rule.get()); } catch (Exception e) { log.error("escalation of {} failed: {}", inc.ref, e.getMessage()); }
       }
+      beat();
     } catch (Exception e) {
       log.warn("poll failed: {}", e.getMessage());
     }
+  }
+
+  /** The worker has no web server; the container health check looks at this file's age (touched after every successful poll). */
+  private static final java.nio.file.Path HEARTBEAT = java.nio.file.Path.of(System.getenv().getOrDefault("WORKER_HEARTBEAT_FILE", "/tmp/npf-worker-alive"));
+  private void beat() {
+    try { java.nio.file.Files.writeString(HEARTBEAT, Instant.now().toString()); } catch (Exception e) { log.debug("heartbeat not written: {}", e.getMessage()); }
   }
 
   void escalate(Incident inc, EscalationRule rule) {
