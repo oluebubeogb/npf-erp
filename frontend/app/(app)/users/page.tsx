@@ -9,7 +9,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { Avatar, Empty, ErrorNote, Field, Modal, NodeSelect, Notice, OrgNode, PageHeader, SkeletonRows, useApi } from '@/components/ui';
 import { api, fmtAgo, Role, ROLE_LABEL } from '@/lib/api';
 
-interface U { id: string; email: string; fullName: string; role: Role; totpEnabled: boolean; active: boolean; lockedUntil: string | null; lastLoginAt: string | null; scopeNode: { name: string }; activeDevice: { deviceLabel: string | null; lastSeenAt: string } | null }
+interface U { id: string; email: string; fullName: string; role: Role; totpEnabled: boolean; totpResetPending?: boolean; canReset2fa?: boolean; active: boolean; lockedUntil: string | null; lastLoginAt: string | null; scopeNode: { name: string }; activeDevice: { deviceLabel: string | null; lastSeenAt: string } | null }
 const RANK: Record<Role, number> = { SUPER_ADMIN: 0, ZONE_ADMIN: 1, AUDITOR: 1, COMMAND_ADMIN: 2, AREA_ADMIN: 3, DPO: 4, UNIT_HEAD: 5, DISPATCHER: 5, OFFICER: 6 };
 
 function Inner() {
@@ -20,6 +20,7 @@ function Inner() {
   const [q, setQ] = useState(params.get('q') ?? '');
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [resetFor, setResetFor] = useState<U | null>(null);
   const manage = (u: U) => !!me && me.role !== 'AUDITOR' && u.id !== me.id && (me.role === 'SUPER_ADMIN' || RANK[u.role] > RANK[me.role]);
   async function act(path: string, body: unknown, ok: string) {
     setErr(null); setMsg(null);
@@ -55,14 +56,14 @@ function Inner() {
                     <td data-label="User"><div className="flex items-center gap-3"><Avatar name={u.fullName} /><div className="min-w-0"><div className="font-medium text-navy">{u.fullName}</div><div className="truncate text-xs text-gray-500">{u.email}</div></div></div></td>
                     <td data-label="Role"><span className="chip-blue">{ROLE_LABEL[u.role]}</span></td>
                     <td data-label="Scope">{u.scopeNode.name}</td>
-                    <td data-label="2-step">{u.totpEnabled ? <span className="chip-green"><Icon name="shield" className="h-3 w-3" />On</span> : <span className="chip-gray">Off</span>}</td>
+                    <td data-label="2-step">{u.totpEnabled ? <span className="chip-green"><Icon name="shield" className="h-3 w-3" />On</span> : u.totpResetPending ? <span className="chip-amber">Reset pending</span> : <span className="chip-gray">Off</span>}</td>
                     <td data-label="Device" className="text-xs">{u.activeDevice ? `${u.activeDevice.deviceLabel ?? 'Device'} · ${fmtAgo(u.activeDevice.lastSeenAt)}` : <span className="text-gray-400">Signed out</span>}</td>
                     <td data-label="Status">{!u.active ? <span className="chip-gray">Disabled</span> : locked ? <span className="chip-amber">Locked</span> : <span className="chip-green">Active</span>}</td>
                     <td data-label="" className="whitespace-nowrap">{manage(u) && (
                       <div className="flex flex-wrap justify-end gap-1.5">
                         {u.activeDevice && <button className="btn-quiet btn-sm" data-tip="Sign out device" onClick={() => act(`/users/${u.id}/force-logout`, { reason: 'Admin action' }, 'Signed out')}><Icon name="logout" className="h-3.5 w-3.5" /></button>}
                         {locked && <button className="btn-quiet btn-sm" onClick={() => act(`/users/${u.id}/unlock`, {}, 'Unlocked')}>Unlock</button>}
-                        {me?.role === 'SUPER_ADMIN' && u.totpEnabled && <button className="btn-quiet btn-sm" onClick={() => act(`/users/${u.id}/reset-totp`, { reason: 'Lost authenticator' }, '2-step login reset')}>Reset 2-step</button>}
+                        {u.canReset2fa && (u.totpEnabled || u.totpResetPending) && <button className="btn-quiet btn-sm" onClick={() => setResetFor(u)}>Reset 2FA</button>}
                         <button className="btn-ghost btn-sm" onClick={() => act(`/users/${u.id}/active`, { active: !u.active }, u.active ? 'Disabled' : 'Enabled')}>{u.active ? 'Disable' : 'Enable'}</button>
                       </div>
                     )}</td>
@@ -73,8 +74,32 @@ function Inner() {
           )}
         </div>
       </div>
+      {resetFor && <Reset2fa user={resetFor} onClose={() => setResetFor(null)} onDone={() => { setMsg(`2-step login reset for ${resetFor.fullName}. They set it up again at next sign-in.`); setResetFor(null); void reload(); }} />}
       {creating && <CreateUser onClose={() => setCreating(false)} onDone={() => { setCreating(false); setMsg('User created. Share the temporary password in person.'); void reload(); }} />}
     </div>
+  );
+}
+
+function Reset2fa({ user, onClose, onDone }: { user: U; onClose: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState('Lost authenticator');
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true); setErr(null);
+    try { await api(`/users/${user.id}/2fa/reset`, { method: 'POST', body: { reason: reason.trim(), password: pw } }); onDone(); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <Modal title="Reset 2FA" subtitle={`${user.fullName} · ${user.email}`} onClose={onClose}>
+      <ErrorNote error={err} />
+      <p className="mb-4 text-sm text-gray-600">This signs them out, removes their authenticator and recovery codes, and makes them set up again at next sign-in. It is recorded in the audit log.</p>
+      <div className="flex flex-col gap-4">
+        <Field label="Reason"><input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Field label="Your password"><input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && reason.trim().length >= 3 && pw) void go(); }} autoFocus /></Field>
+        <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={busy || reason.trim().length < 3 || !pw} onClick={go}>Reset 2FA</button></div>
+      </div>
+    </Modal>
   );
 }
 

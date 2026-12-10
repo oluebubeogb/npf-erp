@@ -81,21 +81,67 @@ public class TwoFactorService {
     return -1;
   }
 
+  /** Outcome of checking an authenticator code. skewSeconds is set when the code is right for a time the phone clock shows but the server does not accept. */
+  public record Verdict(boolean ok, boolean replay, Long skewSeconds) {
+    public String message() {
+      if (ok) return null;
+      if (replay) return "That code was already used. Wait for the next code and try again.";
+      String hint = "Check your phone's date & time is set to automatic.";
+      if (skewSeconds != null) {
+        long min = Math.max(1, Math.round(Math.abs(skewSeconds) / 60.0));
+        return "Wrong code. Your phone's clock looks about " + min + " min " + (skewSeconds > 0 ? "ahead" : "behind") + ". " + hint;
+      }
+      return "Wrong code. " + hint + " Then enter the newest code (they change every 30 seconds).";
+    }
+  }
+
+  /**
+   * Checks a code and, if it is valid, spends its 30 s step so the same code cannot be used twice. Steps older than the last
+   * accepted one are replays; a new, different code in the next step is always accepted (no false rejects). The user entity's
+   * totpLastStep is updated so a later save() of the same instance keeps it.
+   */
+  public Verdict verify(AppUser user, String code) {
+    if (user.totpSecretEnc == null) return new Verdict(false, false, null);
+    String secret = crypto.decrypt(user.totpSecretEnc);
+    long now = System.currentTimeMillis();
+    long step = Totp.verifyStep(secret, code, env.totpAllowedDriftSteps, now);
+    if (step < 0) {
+      Long skew = Totp.skewSteps(secret, code, now, 120);
+      return new Verdict(false, false, skew == null ? null : skew * 30);
+    }
+    int n = jdbc.update("UPDATE app_user SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)", step, user.id, step);
+    if (n == 0) return new Verdict(false, true, null);
+    user.totpLastStep = step;
+    return new Verdict(true, false, null);
+  }
+
   public Map<String, Object> status(AuthUser u) {
     AppUser user = users.findById(u.id()).orElseThrow();
-    return map("enabled", user.totpEnabled, "required", env.totpRequiredRoles.contains(user.role), "recoveryCodesLeft", user.totpEnabled ? remaining(u.id()) : 0,
+    return map("enabled", user.totpEnabled, "resetPending", user.totpResetAt != null && !user.totpEnabled, "required", env.totpRequiredRoles.contains(user.role), "recoveryCodesLeft", user.totpEnabled ? remaining(u.id()) : 0,
         "recoveryCodesTotal", CODES);
   }
 
-  /** Signed-in setup: new secret (not active until confirmed). */
-  public Map<String, Object> setup(AuthUser u) {
+  /**
+   * The pending (not yet confirmed) secret for a user. It is reused until setup is confirmed, so a page reload or a second
+   * visit shows the same QR the authenticator app may already hold. restart=true ("Start over") issues a new one.
+   */
+  @Transactional
+  public Map<String, Object> pendingSecret(AppUser user, boolean restart) {
+    String secret = !restart && user.totpSecretEnc != null ? crypto.decrypt(user.totpSecretEnc) : null;
+    if (secret == null) {
+      secret = Totp.generateSecret();
+      user.totpSecretEnc = crypto.encrypt(secret); user.totpLastStep = null; user.updatedAt = Instant.now();
+      users.save(user);
+    }
+    String url = Totp.uri(env.totpIssuer, user.email, secret);
+    return map("secret", secret, "secretGrouped", Totp.grouped(secret), "otpauthUrl", url, "qrDataUrl", AuthService.qr(url));
+  }
+
+  /** Signed-in setup: pending secret (not active until confirmed). */
+  public Map<String, Object> setup(AuthUser u, boolean restart) {
     AppUser user = users.findById(u.id()).orElseThrow();
     if (user.totpEnabled) throw ApiException.bad("Two-step login is already on");
-    String secret = Totp.generateSecret();
-    user.totpSecretEnc = crypto.encrypt(secret); user.updatedAt = Instant.now();
-    users.save(user);
-    String url = Totp.uri(env.totpIssuer, user.email, secret);
-    return map("secret", secret, "otpauthUrl", url, "qrDataUrl", AuthService.qr(url));
+    return pendingSecret(user, restart);
   }
 
   @Transactional
@@ -103,8 +149,9 @@ public class TwoFactorService {
     AppUser user = users.findById(u.id()).orElseThrow();
     if (user.totpEnabled) throw ApiException.bad("Two-step login is already on");
     if (user.totpSecretEnc == null) throw ApiException.bad("Start setup first");
-    if (!Totp.verify(crypto.decrypt(user.totpSecretEnc), code)) throw ApiException.unauthorized("Wrong code");
-    user.totpEnabled = true; user.updatedAt = Instant.now();
+    Verdict v = verify(user, code);
+    if (!v.ok()) throw ApiException.bad(v.message());
+    user.totpEnabled = true; user.totpResetAt = null; user.totpResetBy = null; user.updatedAt = Instant.now();
     users.save(user);
     List<String> codes = issue(user.id);
     audit.record(new AuditService.Entry("auth.totp_enabled").actor(u).target("User", u.id()).data("recoveryCodes", codes.size()));
@@ -116,9 +163,10 @@ public class TwoFactorService {
   public Map<String, Object> regenerate(AuthUser u, String code) {
     AppUser user = users.findById(u.id()).orElseThrow();
     if (!user.totpEnabled || user.totpSecretEnc == null) throw ApiException.bad("Turn on two-step login first");
-    if (code == null || !Totp.verify(crypto.decrypt(user.totpSecretEnc), code)) {
+    Verdict v = verify(user, code);
+    if (!v.ok()) {
       audit.record(new AuditService.Entry("auth.recovery_codes_regenerate_failed").actor(u).target("User", u.id()).flagged(true));
-      throw ApiException.unauthorized("Wrong code");
+      throw ApiException.bad(v.message());
     }
     int old = remaining(u.id());
     List<String> codes = issue(user.id);

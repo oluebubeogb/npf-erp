@@ -28,7 +28,15 @@ export const DOCS: DocSection[] = [
     blocks: [
       { heading: 'Set up', steps: ['Open Security and choose Set up two-step login.', 'Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator or similar).', 'Enter the 6-digit code to confirm.', 'Save your 10 recovery codes: copy, download or print them, then tick "I\'ve saved these".'] },
       { heading: 'Lost your phone?', text: 'On the code screen choose "Use a recovery code". Each code works once. When you are running low, create new codes on the Security page; this needs a current authenticator code.' },
-      { tips: ['Never share your password or recovery codes. NPF staff will never ask for them.'], link: { href: '/security', label: 'Open Security' } },
+      { tips: ['Never share your password or recovery codes. NPF staff will never ask for them.', 'Codes change every 30 seconds. If a correct-looking code is refused, set your phone\'s date and time to automatic.'], link: { href: '/security', label: 'Open Security' } },
+    ],
+  },
+  {
+    id: 'lost-authenticator', title: 'Lost your authenticator', icon: 'key', summary: 'Use a recovery code first. If you have none, a superior resets your two-step login.', keywords: 'lost phone authenticator reset 2fa two-step recovery code new phone locked out',
+    blocks: [
+      { heading: 'You have a recovery code', steps: ['On the code screen choose "Lost your phone? Use a recovery code".', 'Sign in, then open Security and make new recovery codes.'] },
+      { heading: 'You have no recovery code', steps: ['Ask your Super Admin, or a commander above you in your chain, to reset your two-step login.', 'They confirm with their own password and give a reason. This is recorded in the audit log.', 'You are signed out and get a notification. At your next sign-in, scan the new QR code and save your new recovery codes.'] },
+      { tips: ['Nobody can reset their own two-step login or a peer\'s. Only a Super Admin can reset another Super Admin.'] },
     ],
   },
   {
@@ -109,13 +117,13 @@ export const DOCS: DocSection[] = [
   {
     id: 'users', title: 'Managing users', icon: 'usercog', summary: 'Create accounts, unlock, sign out devices and reset two-step login.', keywords: 'users accounts create unlock disable reset two-step admin', roles: ADMINS,
     blocks: [
-      { text: 'On Users you can add accounts below your level, unlock locked accounts and sign out a user\'s device. A Super Admin can reset two-step login; this also removes that user\'s recovery codes.', link: { href: '/users', label: 'Open Users' } },
+      { text: 'On Users you can add accounts below your level, unlock locked accounts and sign out a user\'s device. A Super Admin, or a commander above the user in their scope, can use Reset 2FA when someone loses their authenticator. It needs your password and a reason, signs the user out and removes their recovery codes.', link: { href: '/users', label: 'Open Users' } },
     ],
   },
   {
     id: 'help', title: 'Getting help', icon: 'help', summary: 'Where to go when something does not work.', keywords: 'help support contact problem issue locked out',
     blocks: [
-      { steps: ['Account locked? Wait for the lockout to end or ask your admin to unlock it.', 'Lost your authenticator? Sign in with a recovery code, or ask a Super Admin to reset two-step login.', 'Wrong data on a station or officer? Tell your DPO or command admin.'] },
+      { steps: ['Account locked? Wait for the lockout to end or ask your admin to unlock it.', 'Lost your authenticator? Sign in with a recovery code, or ask a superior to reset your two-step login (see Lost your authenticator).', 'Wrong data on a station or officer? Tell your DPO or command admin.'] },
       { text: 'For platform problems, contact your command\'s ICT officer with a screenshot and the time it happened.' },
     ],
   },

@@ -60,7 +60,7 @@ public class AuthService {
     }
     if (!encoder.matches(password, user.passwordHash)) { registerFailure(user, "bad_password", ctx); throw ApiException.unauthorized("Wrong email or password"); }
 
-    if (env.totpRequiredRoles.contains(user.role) || user.totpEnabled) {
+    if (env.totpRequiredRoles.contains(user.role) || user.totpEnabled || user.totpResetAt != null) {
       if (!user.totpEnabled || user.totpSecretEnc == null) {
         String enrolToken = jwt.sign(Map.of("did", ctx.deviceId(), "typ", "totp-enrol"), user.id.toString(), 600);
         audit.record(a("auth.totp_enrolment_required", user, ctx));
@@ -75,15 +75,21 @@ public class AuthService {
         return r;
       }
       if (totp == null || totp.isEmpty()) return map("status", "TOTP_REQUIRED");
-      if (!Totp.verify(crypto.decrypt(user.totpSecretEnc), totp)) {
-        registerFailure(user, "bad_totp", ctx);
-        throw ApiException.unauthorized("Wrong code");
+      TwoFactorService.Verdict v = twoFactor.verify(user, totp);
+      if (!v.ok()) {
+        if (v.replay()) audit.record(a("auth.totp_replay_rejected", user, ctx).flagged(true));
+        else {
+          registerFailure(user, "bad_totp", ctx);
+          if (v.skewSeconds() != null) audit.record(a("auth.totp_clock_skew", user, ctx).data("skewSeconds", v.skewSeconds()));
+        }
+        throw ApiException.unauthorized(v.message());
       }
     }
     return startSession(user, ctx);
   }
 
-  private void registerFailure(AppUser user, String why, ClientCtx ctx) {
+  /** Counts a failed attempt toward the account lockout. */
+  public void registerFailure(AppUser user, String why, ClientCtx ctx) {
     int failed = user.failedLogins + 1;
     boolean lock = failed >= env.loginMaxFailures;
     user.failedLogins = lock ? 0 : failed;
@@ -173,15 +179,12 @@ public class AuthService {
     return jwt.verify(token).filter(c -> "totp-enrol".equals(c.get("typ"))).orElseThrow(() -> ApiException.unauthorized("Enrolment link expired, sign in again"));
   }
 
-  public Map<String, Object> beginEnrol(String enrolToken) {
+  /** Pending secret for sign-in enrolment. Reused until activated (restart=true starts over with a new one). */
+  public Map<String, Object> beginEnrol(String enrolToken, boolean restart) {
     Claims c = enrolClaims(enrolToken);
     AppUser user = users.findById(UUID.fromString(c.getSubject())).orElseThrow(() -> ApiException.unauthorized("Enrolment link expired, sign in again"));
     if (user.totpEnabled) throw ApiException.bad("Two-step login already set up");
-    String secret = Totp.generateSecret();
-    user.totpSecretEnc = crypto.encrypt(secret);
-    users.save(user);
-    String url = Totp.uri(env.totpIssuer, user.email, secret);
-    return map("secret", secret, "otpauthUrl", url, "qrDataUrl", qr(url));
+    return twoFactor.pendingSecret(user, restart);
   }
 
   static String qr(String text) {
@@ -198,8 +201,12 @@ public class AuthService {
     if (!Objects.equals(c.get("did"), ctx.deviceId())) throw ApiException.unauthorized("Device mismatch");
     AppUser user = users.findById(UUID.fromString(c.getSubject())).orElseThrow();
     if (user.totpSecretEnc == null) throw ApiException.bad("Start enrolment first");
-    if (!Totp.verify(crypto.decrypt(user.totpSecretEnc), code)) throw ApiException.unauthorized("Wrong code");
-    user.totpEnabled = true;
+    TwoFactorService.Verdict v = twoFactor.verify(user, code);
+    if (!v.ok()) {
+      if (v.skewSeconds() != null) audit.record(a("auth.totp_clock_skew", user, ctx).data("skewSeconds", v.skewSeconds()));
+      throw ApiException.unauthorized(v.message());
+    }
+    user.totpEnabled = true; user.totpResetAt = null; user.totpResetBy = null;
     users.save(user);
     List<String> codes = twoFactor.issue(user.id);
     audit.record(a("auth.totp_enabled", user, ctx).data("recoveryCodes", codes.size()));

@@ -36,6 +36,12 @@ export default function LoginPage() {
     router.replace(r.recoveryCodesLeft != null && r.recoveryCodesLeft <= 3 ? '/security' : '/');
   };
 
+  async function restart() {
+    setBusy(true); setError(null);
+    try { setQr(await api<{ qrDataUrl: string; secret: string }>('/auth/totp/enrol', { method: 'POST', body: { enrolToken, restart: true } })); setCode(''); }
+    catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(null);
@@ -116,7 +122,7 @@ export default function LoginPage() {
 
               {step === 'enrol' && qr && (<>
                 <Steps step={code.length === 6 ? 1 : 0} />
-                <QrBlock qrDataUrl={qr.qrDataUrl} secret={qr.secret} />
+                <QrBlock qrDataUrl={qr.qrDataUrl} secret={qr.secret} onRestart={() => { if (window.confirm('Start over? Remove the old NPF entry from your app first. The old code will stop working.')) void restart(); }} />
                 <div className="mt-5"><span className="label">Code from the app</span><CodeInput value={code} onChange={setCode} autoFocus={false} /></div>
               </>)}
 

@@ -6,10 +6,14 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import ng.npf.erp.common.ApiException;
 import ng.npf.erp.common.AuthUser;
+import ng.npf.erp.common.ClientIp;
+import ng.npf.erp.common.Env;
+import jakarta.servlet.http.HttpServletRequest;
 import ng.npf.erp.domain.Domain.*;
 import ng.npf.erp.service.AuditService;
 import ng.npf.erp.service.AuthService;
 import ng.npf.erp.service.ScopeService;
+import ng.npf.erp.service.TwoFactorResetService;
 import ng.npf.erp.service.TwoFactorService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -29,21 +33,24 @@ public class UsersController {
   static final String ROLES = "^(SUPER_ADMIN|ZONE_ADMIN|COMMAND_ADMIN|AREA_ADMIN|DPO|UNIT_HEAD|DISPATCHER|OFFICER|AUDITOR)$";
   private final UserRepo users; private final OrgNodeRepo nodes; private final PersonnelRepo personnel; private final SessionRepo sessions;
   private final EntityManager em; private final AuditService audit; private final ScopeService scope; private final AuthService auth; private final PasswordEncoder encoder; private final TwoFactorService twoFactor;
+  private final TwoFactorResetService twoFactorReset; private final Env env;
 
   public UsersController(UserRepo users, OrgNodeRepo nodes, PersonnelRepo personnel, SessionRepo sessions, EntityManager em, AuditService audit,
-                         ScopeService scope, AuthService auth, PasswordEncoder encoder, TwoFactorService twoFactor) {
+                         ScopeService scope, AuthService auth, PasswordEncoder encoder, TwoFactorService twoFactor, TwoFactorResetService twoFactorReset, Env env) {
     this.users = users; this.nodes = nodes; this.personnel = personnel; this.sessions = sessions; this.em = em; this.audit = audit;
-    this.scope = scope; this.auth = auth; this.encoder = encoder; this.twoFactor = twoFactor;
+    this.scope = scope; this.auth = auth; this.encoder = encoder; this.twoFactor = twoFactor; this.twoFactorReset = twoFactorReset; this.env = env;
   }
 
   public record CreateDto(@NotBlank @Email @Size(max = 200) String email, @NotNull @Size(min = 2, max = 120) String fullName,
                           @NotNull @Pattern(regexp = ROLES, message = "invalid role") String role, @NotNull UUID scopeNodeId,
                           @NotNull @Size(min = 12, max = 200, message = "password must be 12-200 characters") String password, UUID personnelId) {}
   public record ReasonDto(@Size(max = 300) String reason) {}
+  public record ResetDto(@NotBlank @Size(min = 3, max = 300, message = "Give a short reason (3-300 characters)") String reason,
+                         @Size(max = 200) String password, @Pattern(regexp = AuthController.CODE, message = "code must be 6 digits") String code) {}
   public record ActiveDto(@NotNull Boolean active, @Size(max = 300) String reason) {}
 
   static Map<String, Object> safe(AppUser u) {
-    return map("id", u.id, "email", u.email, "fullName", u.fullName, "role", u.role, "scopeNodeId", u.scopeNodeId, "totpEnabled", u.totpEnabled,
+    return map("id", u.id, "email", u.email, "fullName", u.fullName, "role", u.role, "scopeNodeId", u.scopeNodeId, "totpEnabled", u.totpEnabled, "totpResetPending", !u.totpEnabled && u.totpResetAt != null, "hasPendingSecret", !u.totpEnabled && u.totpSecretEnc != null,
         "active", u.active, "lockedUntil", u.lockedUntil, "lastLoginAt", u.lastLoginAt, "createdAt", u.createdAt);
   }
 
@@ -76,6 +83,8 @@ public class UsersController {
     for (AppUser a : rows) {
       Map<String, Object> m = safe(a);
       OrgNode n = nm.get(a.scopeNodeId);
+      m.put("canReset2fa", u.is(MANAGERS) && !a.id.equals(u.id()) && (a.totpEnabled || a.totpSecretEnc != null || a.totpResetAt != null)
+          && (u.is("SUPER_ADMIN") || AuthUser.RANK.get(a.role) > AuthUser.RANK.get(u.role())));
       m.put("scopeNode", n == null ? null : map("name", n.name, "type", n.type));
       DeviceSession s = live.get(a.id);
       m.put("activeDevice", s == null ? null : map("deviceLabel", s.deviceLabel, "lastSeenAt", s.lastSeenAt));
@@ -136,15 +145,13 @@ public class UsersController {
     return map("ok", true);
   }
 
-  @PostMapping("/{id}/reset-totp") @Transactional
-  public Map<String, Object> resetTotp(@AuthenticationPrincipal AuthUser admin, @PathVariable UUID id, @Valid @RequestBody(required = false) ReasonDto d) {
-    admin.require("SUPER_ADMIN");
+  /** Lost authenticator: Super Admin, or a strictly more senior role whose scope covers the user. Never yourself or a peer. */
+  @PostMapping("/{id}/2fa/reset")
+  public Map<String, Object> resetTotp(@AuthenticationPrincipal AuthUser admin, @PathVariable UUID id, @Valid @RequestBody ResetDto d, HttpServletRequest req) {
+    admin.require(MANAGERS);
+    if (admin.id().equals(id)) throw ApiException.forbidden("You cannot reset your own two-step login");
     Target t = target(admin, id);
-    t.user().totpEnabled = false; t.user().totpSecretEnc = null; t.user().updatedAt = Instant.now();
-    users.save(t.user());
-    int removed = twoFactor.deleteAll(id);
-    sessions.revokeAll(id, Instant.now(), "totp_reset");
-    audit.record(new AuditService.Entry("user.totp_reset").actor(admin).target("User", id).scope(t.node().path).reason(d == null ? null : d.reason()).flagged(true).data("recoveryCodesRemoved", removed));
-    return map("ok", true);
+    return twoFactorReset.reset(admin, t.user(), t.node().path, d.reason().trim(), d.password(), d.code(),
+        new AuthService.ClientCtx(ClientIp.of(req, env.trustProxyHops), req.getHeader("User-Agent"), req.getHeader("X-Device-Id"), null));
   }
 }

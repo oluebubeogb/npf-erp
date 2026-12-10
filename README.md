@@ -27,6 +27,18 @@ Full requirements: [`docs/NPF_Platform_Overview.md`](docs/NPF_Platform_Overview.
 | CisTech Map | MapLibre map with right-side round controls (compass, zoom, locate, home, fullscreen) and a left toolbar (select, line, text, measure, area select, undo, redo, expand). Attribution "CisTech Map \| OpenFreeMap © OpenMapTiles Data from OpenStreetMap", editable by the Super Admin on Platform. |
 | Escalation page | Plain-language ladder Station → Division → Area → State → Zone → National with human timers ("after 3 min"). |
 
+## v0.0.8 changes (2-step login fix and admin reset)
+
+- **Authenticator "wrong code" fix.** The code check was correct (verified against the RFC 6238 test vectors); the faults were around it:
+  - Setup made a **new secret every time** the QR was requested (each sign-in, reload or retry), so a QR already added to Google or Microsoft Authenticator silently stopped matching. The pending secret is now **reused until setup is confirmed**, with a "Start over with a new code" option.
+  - The code box cut a pasted `123 456` (the apps show and copy the space) to 5 digits, and the server only accepted exactly six digits. Spaces and dashes are now accepted and stripped.
+  - Wrong codes on the Security page returned 401, which the app read as "session ended". They now return a normal error.
+  - The error now says "Check your phone's date & time is set to automatic", and when the code matches a time the server does not accept it says how many minutes the phone clock is ahead or behind (also recorded in the audit log as `auth.totp_clock_skew`).
+- **Clock tolerance** is `TOTP_ALLOWED_DRIFT_STEPS` (default 1 = +/-30 s). The otpauth link states SHA1, 6 digits, 30 s and URL-encodes issuer and email. The manual key is shown in groups of four and is copyable.
+- **Replay protection:** a code works once. A different code from the next 30 s step is always accepted, and a reset or new secret clears the replay marker, so valid codes are not rejected.
+- **Admin 2-step reset (lost authenticator):** `POST /users/{id}/2fa/reset` with `reason` and the actor's own `password` (or a current 2-step `code`). Allowed for a Super Admin, or a Zone, Command, Area, DPO or Unit Head account whose role is strictly above the user's and whose scope covers them. Never yourself, a peer, or a Super Admin (unless you are one). It clears the secret and recovery codes, signs the user out everywhere, forces setup at next sign-in (even for roles that do not require 2-step), writes an audit entry (`user.totp_reset`) and notifies the user. Users shows 2-step as On, Off or Reset pending. This replaces the old Super Admin only `/users/{id}/reset-totp`.
+- Migration `V4` adds three nullable columns to `app_user` (no data is changed). New setting: `TOTP_ALLOWED_DRIFT_STEPS`. The help page has a new "Lost your authenticator" entry.
+
 ## v0.0.7 changes (memory and scale)
 
 - **Lower idle memory, same behaviour.** Backend and worker JVMs now size their heap from the container limit (backend about 384 MB, worker about 192 MB), cap metaspace, code cache, direct memory and thread stacks, and return unused heap while idle. Backend uses G1 with string de-duplication; the worker uses the serial collector, C1 only and lazy bean creation. Both exit on out-of-memory so Docker restarts them cleanly.

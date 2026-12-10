@@ -67,6 +67,9 @@ public final class Domain {
     @Column(name = "scope_node_id") public UUID scopeNodeId;
     @Column(name = "totp_secret_enc") public String totpSecretEnc;
     @Column(name = "totp_enabled") public boolean totpEnabled;
+    @Column(name = "totp_last_step") public Long totpLastStep;
+    @Column(name = "totp_reset_at") public Instant totpResetAt;
+    @Column(name = "totp_reset_by") public UUID totpResetBy;
     @Column(name = "failed_logins") public int failedLogins;
     @Column(name = "locked_until") public Instant lockedUntil;
     public boolean active = true;

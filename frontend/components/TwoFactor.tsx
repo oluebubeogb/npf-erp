@@ -25,13 +25,17 @@ export function Steps({ step, labels = ['Scan QR code', 'Enter code', 'Save reco
 
 /** Six-box style one-time code input (a single input, spaced digits). */
 export function CodeInput({ value, onChange, autoFocus = true }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+  // No maxLength: apps show "123 456" and copy it with the space, which a 6-char limit would cut to 5 digits.
   return (
-    <input className="input h-14 text-center font-mono text-2xl font-semibold tracking-[.6em] text-navy" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-      value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))} autoFocus={autoFocus} placeholder="••••••" aria-label="6-digit code" required />
+    <>
+      <input className="input h-14 text-center font-mono text-2xl font-semibold tracking-[.6em] text-navy" inputMode="numeric" autoComplete="one-time-code"
+        value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus={autoFocus} placeholder="••••••" aria-label="6-digit code" required />
+      <p className="mt-1.5 text-center text-xs text-gray-500">A new code appears every 30 seconds. Wrong code? Set your phone&apos;s date &amp; time to automatic.</p>
+    </>
   );
 }
 
-export function QrBlock({ qrDataUrl, secret }: { qrDataUrl: string; secret: string }) {
+export function QrBlock({ qrDataUrl, secret, onRestart }: { qrDataUrl: string; secret: string; onRestart?: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start sm:gap-5">
@@ -45,8 +49,11 @@ export function QrBlock({ qrDataUrl, secret }: { qrDataUrl: string; secret: stri
         <button type="button" onClick={() => { void navigator.clipboard?.writeText(secret); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
           className="group flex w-full items-center gap-2 rounded-xl border border-dashed border-gray-300 bg-gray-50 px-3 py-2 text-left font-mono text-xs text-navy hover:border-royal">
           <span className="flex-1 break-all">{secret.replace(/(.{4})/g, '$1 ').trim()}</span>
+          <span className="text-[11px] font-sans text-gray-500">{copied ? 'Copied' : 'Copy'}</span>
           <Icon name={copied ? 'check' : 'copy'} className={`h-4 w-4 ${copied ? 'text-green' : 'text-gray-400 group-hover:text-royal'}`} />
         </button>
+        <p className="mt-2 text-xs text-gray-500">This code stays the same until you finish setup. Add it to your app once. Time-based, 6 digits.</p>
+        {onRestart && <button type="button" className="mt-1 text-xs font-medium text-royal hover:underline" onClick={onRestart}>Start over with a new code</button>}
       </div>
     </div>
   );

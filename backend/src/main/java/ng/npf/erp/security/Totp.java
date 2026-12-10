@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 
-/** RFC 6238 TOTP (SHA-1, 6 digits, 30 s, +/-1 step window) - compatible with Google/Microsoft Authenticator. */
+/** RFC 6238 TOTP (SHA-1, 6 digits, 30 s, configurable drift window) - compatible with Google/Microsoft Authenticator. */
 public final class Totp {
   private Totp() {}
   private static final Base32 B32 = new Base32();
@@ -29,18 +29,46 @@ public final class Totp {
       return String.format("%06d", bin % 1_000_000);
     } catch (Exception e) { throw new IllegalStateException(e); }
   }
-  public static boolean verify(String secret, String code) {
-    if (code == null || !code.matches("^\\d{6}$")) return false;
-    long step = System.currentTimeMillis() / 30_000L;
-    boolean ok = false;
-    for (long s = step - 1; s <= step + 1; s++) {
-      ok |= MessageDigest.isEqual(code(secret, s).getBytes(StandardCharsets.US_ASCII), code.getBytes(StandardCharsets.US_ASCII));
+  /** Typed codes may carry spaces ("123 456" as the apps show them), NBSPs or dashes: keep digits only. */
+  public static String clean(String code) { return code == null ? "" : code.replaceAll("[^0-9]", ""); }
+
+  /**
+   * Checks the code against the steps now-drift .. now+drift (30 s each; one step of drift = +/-30 s of phone clock error).
+   * Returns the matching step number, or -1. Every step is compared (constant time per step) so timing reveals nothing.
+   */
+  public static long verifyStep(String secret, String code, int drift, long nowMillis) {
+    String c = clean(code);
+    if (c.length() != 6) return -1;
+    long now = nowMillis / 30_000L, hit = -1;
+    byte[] given = c.getBytes(StandardCharsets.US_ASCII);
+    for (long s = now - Math.max(0, drift); s <= now + Math.max(0, drift); s++) {
+      if (MessageDigest.isEqual(code(secret, s).getBytes(StandardCharsets.US_ASCII), given)) hit = s;
     }
-    return ok;
+    return hit;
   }
+
+  /** Diagnostics for a wrong code: if it matches a step within +/-maxSteps, how many 30 s steps off the phone clock is (else null). */
+  public static Long skewSteps(String secret, String code, long nowMillis, int maxSteps) {
+    String c = clean(code);
+    if (c.length() != 6) return null;
+    long now = nowMillis / 30_000L;
+    for (int d = 1; d <= maxSteps; d++) {
+      if (code(secret, now - d).equals(c)) return (long) -d;   // phone is behind the server
+      if (code(secret, now + d).equals(c)) return (long) d;    // phone is ahead of the server
+    }
+    return null;
+  }
+
+  public static boolean verify(String secret, String code) { return verifyStep(secret, code, 1, System.currentTimeMillis()) >= 0; }
+
+  /** "ABCDEFGH" -> "ABCD EFGH" (manual entry key). */
+  public static String grouped(String secret) { return secret.replaceAll("(.{4})(?=.)", "$1 "); }
+
+  /** otpauth URI. Google and Microsoft Authenticator only reliably support SHA1 / 6 digits / 30 s, so those are stated explicitly. */
   public static String uri(String issuer, String account, String secret) {
-    String i = URLEncoder.encode(issuer, StandardCharsets.UTF_8).replace("+", "%20");
-    String a = URLEncoder.encode(account, StandardCharsets.UTF_8).replace("+", "%20");
-    return "otpauth://totp/" + i + ":" + a + "?secret=" + secret + "&period=30&digits=6&algorithm=SHA1&issuer=" + i;
+    String i = enc(issuer), a = enc(account);
+    return "otpauth://totp/" + i + ":" + a + "?secret=" + secret + "&issuer=" + i + "&algorithm=SHA1&digits=6&period=30";
   }
+
+  private static String enc(String v) { return URLEncoder.encode(v, StandardCharsets.UTF_8).replace("+", "%20"); }
 }
