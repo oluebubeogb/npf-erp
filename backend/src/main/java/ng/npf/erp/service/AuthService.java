@@ -79,7 +79,7 @@ public class AuthService {
       if (!v.ok()) {
         if (v.replay()) audit.record(a("auth.totp_replay_rejected", user, ctx).flagged(true));
         else {
-          registerFailure(user, "bad_totp", ctx);
+          registerFailure(user, v.confirmOffsetSeconds() != null ? "totp_clock_confirm" : "bad_totp", ctx);
           if (v.skewSeconds() != null) audit.record(a("auth.totp_clock_skew", user, ctx).data("skewSeconds", v.skewSeconds()));
         }
         throw ApiException.unauthorized(v.message());

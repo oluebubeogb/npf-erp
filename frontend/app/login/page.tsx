@@ -65,6 +65,7 @@ export default function LoginPage() {
     } catch (err) {
       const e2 = err as ApiError;
       setError(e2.status === 429 ? 'Too many attempts. Wait a minute.' : e2.message);
+      if (step === 'totp' || step === 'enrol') setCode('');
     } finally { setBusy(false); }
   }
 

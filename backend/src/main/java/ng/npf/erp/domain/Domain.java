@@ -68,6 +68,10 @@ public final class Domain {
     @Column(name = "totp_secret_enc") public String totpSecretEnc;
     @Column(name = "totp_enabled") public boolean totpEnabled;
     @Column(name = "totp_last_step") public Long totpLastStep;
+    @Column(name = "totp_offset_steps") public int totpOffsetSteps;
+    @Column(name = "totp_pending_offset") public Integer totpPendingOffset;
+    @Column(name = "totp_pending_step") public Long totpPendingStep;
+    @Column(name = "totp_pending_at") public Instant totpPendingAt;
     @Column(name = "totp_reset_at") public Instant totpResetAt;
     @Column(name = "totp_reset_by") public UUID totpResetBy;
     @Column(name = "failed_logins") public int failedLogins;

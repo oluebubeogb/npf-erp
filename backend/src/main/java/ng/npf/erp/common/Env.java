@@ -16,6 +16,8 @@ public class Env {
   public final String totpIssuer = opt("TOTP_ISSUER", "NPF-ERP");
   /** How many 30 s steps either side of "now" a code may be off (phone clock drift). 1 = +/-30 s. */
   public final int totpAllowedDriftSteps = Math.max(0, Math.min(4, num("TOTP_ALLOWED_DRIFT_STEPS", 1)));
+  /** Widest phone clock offset (in 30 s steps) that may be learned during a two-code confirmation. 10 = about 5 min; capped at 120; 0 turns it off. */
+  public final int totpMaxResyncSteps = Math.max(0, Math.min(120, num("TOTP_MAX_RESYNC_STEPS", 10)));
   public final List<String> totpRequiredRoles = list("TOTP_REQUIRED_ROLES", "SUPER_ADMIN,ZONE_ADMIN,COMMAND_ADMIN,AREA_ADMIN,DPO");
   public final List<String> corsOrigins = list("CORS_ORIGINS", "");
   public final boolean kafkaEnabled = opt("KAFKA_ENABLED", "false").equalsIgnoreCase("true");

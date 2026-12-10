@@ -30,7 +30,7 @@ export function CodeInput({ value, onChange, autoFocus = true }: { value: string
     <>
       <input className="input h-14 text-center font-mono text-2xl font-semibold tracking-[.6em] text-navy" inputMode="numeric" autoComplete="one-time-code"
         value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus={autoFocus} placeholder="••••••" aria-label="6-digit code" required />
-      <p className="mt-1.5 text-center text-xs text-gray-500">A new code appears every 30 seconds. Wrong code? Set your phone&apos;s date &amp; time to automatic.</p>
+      <p className="mt-1.5 text-center text-xs text-gray-500">A new code appears every 30 seconds. Wrong code? Automatic date &amp; time on your phone is recommended.</p>
     </>
   );
 }

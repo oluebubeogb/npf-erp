@@ -28,7 +28,7 @@ export const DOCS: DocSection[] = [
     blocks: [
       { heading: 'Set up', steps: ['Open Security and choose Set up two-step login.', 'Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator or similar).', 'Enter the 6-digit code to confirm.', 'Save your 10 recovery codes: copy, download or print them, then tick "I\'ve saved these".'] },
       { heading: 'Lost your phone?', text: 'On the code screen choose "Use a recovery code". Each code works once. When you are running low, create new codes on the Security page; this needs a current authenticator code.' },
-      { tips: ['Never share your password or recovery codes. NPF staff will never ask for them.', 'Codes change every 30 seconds. If a correct-looking code is refused, set your phone\'s date and time to automatic.'], link: { href: '/security', label: 'Open Security' } },
+      { tips: ['Never share your password or recovery codes. NPF staff will never ask for them.', 'Codes change every 30 seconds. Automatic date and time is best. If your phone\'s clock is a few minutes off, the first code asks for the next one to confirm, and the app then remembers the difference.'], link: { href: '/security', label: 'Open Security' } },
     ],
   },
   {
@@ -117,7 +117,7 @@ export const DOCS: DocSection[] = [
   {
     id: 'users', title: 'Managing users', icon: 'usercog', summary: 'Create accounts, unlock, sign out devices and reset two-step login.', keywords: 'users accounts create unlock disable reset two-step admin', roles: ADMINS,
     blocks: [
-      { text: 'On Users you can add accounts below your level, unlock locked accounts and sign out a user\'s device. A Super Admin, or a commander above the user in their scope, can use Reset 2FA when someone loses their authenticator. It needs your password and a reason, signs the user out and removes their recovery codes.', link: { href: '/users', label: 'Open Users' } },
+      { text: 'On Users you can add accounts below your level, unlock locked accounts and sign out a user\'s device. A Super Admin, or a commander above the user in their scope, can use Reset 2FA when someone loses their authenticator. It needs your password and a reason, signs the user out and removes their recovery codes. Two settings control clock tolerance: TOTP_ALLOWED_DRIFT_STEPS (normal, 1 step = 30 s) and TOTP_MAX_RESYNC_STEPS (widest phone clock error that can be learned, 10 = about 5 min).', link: { href: '/users', label: 'Open Users' } },
     ],
   },
   {

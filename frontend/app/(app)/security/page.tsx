@@ -23,7 +23,7 @@ export default function SecurityPage() {
   const [low, setLow] = useState<string | null>(null);
   useEffect(() => { const l = sessionStorage.getItem('npf_codes_low'); if (l) { setLow(l); sessionStorage.removeItem('npf_codes_low'); } }, []);
 
-  async function run(fn: () => Promise<void>) { setBusy(true); setErr(null); setMsg(null); try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }
+  async function run(fn: () => Promise<void>) { setBusy(true); setErr(null); setMsg(null); try { await fn(); } catch (e) { setErr((e as Error).message); setCode(''); } finally { setBusy(false); } }
   const start = (restart = false) => run(async () => { setSetup(await api(`/auth/2fa/setup${restart ? '?restart=true' : ''}`, { method: 'POST' })); setCode(''); });
   const confirm = () => run(async () => { const r = await api<{ recoveryCodes: string[] }>('/auth/2fa/confirm', { method: 'POST', body: { code } }); setCodes(r.recoveryCodes); setSetup(null); setCode(''); });
   const regenerate = () => run(async () => { const r = await api<{ recoveryCodes: string[] }>('/auth/2fa/recovery-codes', { method: 'POST', body: { code } }); setCodes(r.recoveryCodes); setRegen(false); setCode(''); });

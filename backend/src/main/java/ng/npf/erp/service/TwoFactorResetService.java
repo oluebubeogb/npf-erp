@@ -55,7 +55,7 @@ public class TwoFactorResetService {
 
     Instant now = Instant.now();
     AppUser t = users.findById(target.id).orElseThrow();
-    t.totpEnabled = false; t.totpSecretEnc = null; t.totpLastStep = null; t.totpResetAt = now; t.totpResetBy = admin.id(); t.updatedAt = now;
+    t.totpEnabled = false; t.totpSecretEnc = null; t.totpLastStep = null; t.totpOffsetSteps = 0; t.totpPendingOffset = null; t.totpPendingStep = null; t.totpPendingAt = null; t.totpResetAt = now; t.totpResetBy = admin.id(); t.updatedAt = now;
     users.save(t);
     int removed = twoFactor.deleteAll(t.id);
     int revoked = sessions.revokeAll(t.id, now, "totp_reset");

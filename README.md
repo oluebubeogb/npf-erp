@@ -27,6 +27,19 @@ Full requirements: [`docs/NPF_Platform_Overview.md`](docs/NPF_Platform_Overview.
 | CisTech Map | MapLibre map with right-side round controls (compass, zoom, locate, home, fullscreen) and a left toolbar (select, line, text, measure, area select, undo, redo, expand). Attribution "CisTech Map \| OpenFreeMap © OpenMapTiles Data from OpenStreetMap", editable by the Super Admin on Platform. |
 | Escalation page | Plain-language ladder Station → Division → Area → State → Zone → National with human timers ("after 3 min"). |
 
+## v0.0.10 changes
+
+- `TOTP_MAX_RESYNC_STEPS` default lowered from 30 (about 15 min) to 10 (about 5 min). Phones whose clock is up to about 5 minutes off can still be learned with two consecutive codes. The cap stays at 120 (about 1 hour); set the variable higher in Coolify if needed. Existing saved offsets are kept.
+
+## v0.0.9 changes (phone clock tolerance)
+
+- **Phones with a manually set clock now work.** The server learns each user's clock offset (RFC 6238 section 6 resynchronisation) instead of requiring automatic time.
+  - Codes are checked around the user's saved offset, plus or minus `TOTP_ALLOWED_DRIFT_STEPS`. Small drift is tracked automatically on each sign-in.
+  - If a code does not fit but matches a time up to `TOTP_MAX_RESYNC_STEPS` away (default 10 steps, about 5 min), the app says "Your phone's clock is about N min off. Enter the next code to confirm." A second, later code at the same offset saves it. One code alone never signs in or enrols.
+  - Works for sign-in setup, Security page setup and sign-in. A user whose clock changes later is re-learned the same way. Wrong codes still count toward lockout; the wide search can only propose an offset, so guessing is no easier.
+  - Replay protection tracks the last used absolute step. Admin 2FA reset and "Start over" set the offset back to 0. Audit: `auth.totp_offset_learned` and `auth.totp_offset_adjusted` (with minutes).
+- Migration `V5` adds four columns to `app_user` (offset default 0, pending candidate); existing users are unaffected. New setting: `TOTP_MAX_RESYNC_STEPS`.
+
 ## v0.0.8 changes (2-step login fix and admin reset)
 
 - **Authenticator "wrong code" fix.** The code check was correct (verified against the RFC 6238 test vectors); the faults were around it:
