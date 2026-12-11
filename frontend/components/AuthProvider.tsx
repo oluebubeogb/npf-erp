@@ -11,6 +11,8 @@ export interface Toast { id: number; title: string; body?: string; urgent?: bool
 
 interface Ctx {
   me: Me | null; platform: PlatformState | null; loading: boolean; live: boolean;
+  /** false when PUBLIC_API_URL is not set: no live socket by design, pages auto-refresh every 15s instead. */
+  liveConfigured: boolean | null;
   reload: () => Promise<void>; signOut: (reason?: string) => Promise<void>;
   toasts: Toast[]; dismiss: (id: number) => void; notice: string | null;
 }
@@ -27,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [platform, setPlatform] = useState<PlatformState | null>(null);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(false);
+  const [liveConfigured, setLiveConfigured] = useState<boolean | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const sock = useRef<WebSocket | null>(null);
@@ -120,6 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     (async () => {
       const cfg = await runtimeConfig();
+      if (!cancelled) setLiveConfigured(!!cfg.wsUrl);
       if (cancelled || !cfg.wsUrl) { setLive(false); return; }
       void connect(cfg.wsUrl.replace(/\/$/, '').replace(/^http/, 'ws') + '/ws');
     })();
@@ -145,7 +149,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [goLogin]);
 
   return (
-    <AuthCtx.Provider value={{ me, platform, loading, live, reload, signOut, toasts, dismiss: (id) => setToasts((x) => x.filter((y) => y.id !== id)), notice }}>
+    <AuthCtx.Provider value={{ me, platform, loading, live, liveConfigured, reload, signOut, toasts, dismiss: (id) => setToasts((x) => x.filter((y) => y.id !== id)), notice }}>
       {children}
     </AuthCtx.Provider>
   );

@@ -48,7 +48,7 @@ export function IncidentList({ items, loading, onOpen, selectedId, resetKey }: {
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(rows[i].id); }
   };
 
-  const cols = 'md:grid-cols-[56px_118px_minmax(0,2.2fr)_minmax(0,1.1fr)_84px_minmax(0,1.3fr)_minmax(0,1.3fr)_72px]';
+  const cols = 'md:grid-cols-[48px_112px_minmax(0,2fr)_minmax(0,1.1fr)_76px_minmax(0,1.2fr)_minmax(0,1.6fr)_64px]';
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-white shadow-card">
@@ -67,16 +67,16 @@ export function IncidentList({ items, loading, onOpen, selectedId, resetKey }: {
               className={`group relative cursor-pointer px-4 py-3 outline-none transition-colors hover:bg-amber-50/60 focus-visible:bg-amber-50/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-royal md:grid md:items-center md:gap-3 ${cols} ${sel ? 'bg-amber-50' : ''}`}>
               {/* Desktop row */}
               <div className="hidden md:block"><Priority p={i.priority} /></div>
-              <div className="hidden font-mono text-xs font-semibold text-navy md:block">{i.ref}</div>
+              <div className="ref-num hidden text-xs font-semibold text-navy md:block">{i.ref}</div>
               <div className="hidden min-w-0 md:block">
-                <div className="truncate text-sm font-semibold text-navy">{i.category}</div>
+                <div className="line-clamp-2 break-words text-sm font-semibold leading-snug text-navy" title={i.category}>{i.category}</div>
                 <div className="mt-0.5 flex items-center gap-1 truncate text-xs text-gray-500">{i.address ? <><Icon name="pin" className="h-3 w-3 shrink-0" /><span className="truncate">{i.address}</span></> : <span className="text-gray-400">No location given</span>}</div>
               </div>
               <div className="hidden md:block"><Status s={i.status} /></div>
               <div className="hidden md:block">{i.escalationLevel > 0 ? <span className="chip-navy"><Icon name="escalation" className="h-3 w-3" />Level {i.escalationLevel}</span> : <span className="text-xs text-gray-300">—</span>}</div>
-              <div className="hidden truncate text-sm text-gray-600 md:block">{i.ownerStation?.name ?? <span className="text-gray-400">Not yet routed</span>}</div>
+              <div className="hidden min-w-0 md:block"><div className="line-clamp-2 break-words text-sm leading-snug text-gray-600">{i.ownerStation?.name ?? <span className="text-gray-400">Not yet routed</span>}</div></div>
               <div className="hidden min-w-0 items-center gap-2 md:flex">
-                {off.length ? <><Avatar name={off[0].fullName} className="h-7 w-7 text-[10px]" /><span className="truncate text-sm text-gray-700">{off[0].rank} {off[0].fullName}{off.length > 1 && <span className="text-gray-400"> +{off.length - 1}</span>}</span></> : <span className="text-xs text-gray-400">Unassigned</span>}
+                {off.length ? <><Avatar name={off[0].fullName} className="h-7 w-7 text-[10px]" /><span className="min-w-0 text-sm leading-snug text-gray-700" title={`${off[0].rank} ${off[0].fullName}`}><span className="block text-[11px] text-gray-500">{off[0].rank}</span><span className="line-clamp-2 break-words">{off[0].fullName}{off.length > 1 && <span className="text-gray-400"> +{off.length - 1}</span>}</span></span></> : <span className="text-xs text-gray-400">Unassigned</span>}
               </div>
               <div className="hidden text-right text-xs tabular-nums text-gray-500 md:block" title={fmtTime(i.createdAt)}>{fmtAgo(i.createdAt)}</div>
 
@@ -84,7 +84,7 @@ export function IncidentList({ items, loading, onOpen, selectedId, resetKey }: {
               <div className="flex items-center gap-3 md:hidden">
                 <Priority p={i.priority} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-navy">{i.category}</span><span className="shrink-0 font-mono text-[11px] text-gray-400">{i.ref}</span></div>
+                  <div className="flex items-start justify-between gap-2"><span className="min-w-0 break-words text-sm font-semibold leading-snug text-navy">{i.category}</span><span className="ref-num shrink-0 pt-px text-[11px] text-gray-400">{i.ref}</span></div>
                   <div className="mt-1 flex items-center gap-1.5 overflow-hidden text-xs text-gray-500">
                     <Status s={i.status} />
                     {i.escalationLevel > 0 && <span className="chip-navy shrink-0">L{i.escalationLevel}</span>}

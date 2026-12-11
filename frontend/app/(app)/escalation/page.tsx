@@ -81,7 +81,7 @@ export default function EscalationPage() {
 
         <div className="card">
           <div className="flex flex-col gap-4 md:flex-row md:items-center">
-            <div className="flex-1"><div className="text-sm text-gray-500">Priority</div><div className="text-lg font-semibold text-navy">{p} · {PRIORITY_LABEL[p]}</div></div>
+            <div className="flex-1"><div className="text-sm text-gray-500">Priority</div><div className="text-lg font-semibold text-navy">{PRIORITY_LABEL[p]}</div></div>
             <Segmented value={p} onChange={setP} options={PRI.map((x) => ({ value: x, label: x }))} />
           </div>
 

@@ -160,7 +160,7 @@ function Board() {
 }
 
 function CreateIncident({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
-  const [f, setF] = useState({ category: CATEGORIES[0], priority: 'P2', description: '', address: '', locationEstimated: false });
+  const [f, setF] = useState({ category: '', priority: '', description: '', address: '', locationEstimated: false });
   const [pt, setPt] = useState<{ lat: number; lng: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -181,7 +181,7 @@ function CreateIncident({ onClose, onCreated }: { onClose: () => void; onCreated
               <div className="grid grid-cols-4 gap-2">{['P1', 'P2', 'P3', 'P4'].map((p) => (
                 <button type="button" key={p} onClick={() => setF({ ...f, priority: p })} className={`btn border ${f.priority === p ? (p === 'P1' ? 'border-navy bg-navy text-yellow' : 'border-royal bg-amber-100 text-royal') : 'border-gray-200 bg-white text-gray-500'}`}>{p}</button>
               ))}</div>
-              <p className="hint">{PRIORITY_LABEL[f.priority]}</p>
+              <p className="hint">{f.priority ? PRIORITY_LABEL[f.priority] : 'Choose a priority. P1 means life at risk.'}</p>
             </div>
             <Field label="What is happening"><textarea className="input min-h-[96px]" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Who, what, how many, any weapons…" /></Field>
             <Field label="Address or landmark"><input className="input" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} placeholder="e.g. Opposite Wuse Market gate 3" /></Field>
@@ -193,7 +193,7 @@ function CreateIncident({ onClose, onCreated }: { onClose: () => void; onCreated
             <p className="hint">{pt ? `${pt.lat}, ${pt.lng}` : 'No point set. If unsure, use the address field instead of guessing.'}</p>
           </div>
         </div>
-        <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={busy || f.description.length < 3 || (!pt && !f.address)} onClick={save}>{busy ? 'Saving…' : 'Create alert'}</button></div>
+        <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={busy || !f.category.trim() || !f.priority || f.description.length < 3 || (!pt && !f.address)} onClick={save}>{busy ? 'Saving…' : 'Create alert'}</button></div>
       </div>
     </Modal>
   );
@@ -245,7 +245,7 @@ function IncidentDetail({ id, onClose, onChanged, canRoute, canSupervise }: { id
           <div className="flex flex-col gap-4 text-sm">
             <p className="text-[14px] leading-relaxed text-ink">{inc.description}</p>
             <div className="grid grid-cols-1 gap-2 rounded-2xl bg-gray-50 p-3.5 text-[12px]">
-              <div className="flex gap-2"><Icon name="pin" className="h-4 w-4 shrink-0 text-gray-400" /><span>{inc.address || 'No address'}{inc.lat != null && <span className="text-gray-400"> · {inc.lat.toFixed(5)}, {inc.lng!.toFixed(5)}</span>}</span></div>
+              <div className="flex gap-2"><Icon name="pin" className="h-4 w-4 shrink-0 text-gray-400" /><span className="min-w-0 break-words">{inc.address || 'No address'}{inc.lat != null && <span className="text-gray-400"> · {inc.lat.toFixed(5)}, {inc.lng!.toFixed(5)}</span>}</span></div>
               <div className="flex gap-2"><Icon name="station" className="h-4 w-4 shrink-0 text-gray-400" /><span>{inc.ownerStation?.name ?? 'Not routed yet'}{inc.overrideReason && <span className="text-gray-500"> · override: {inc.overrideReason}</span>}</span></div>
             </div>
 
@@ -262,7 +262,7 @@ function IncidentDetail({ id, onClose, onChanged, canRoute, canSupervise }: { id
                     {cands.map((c) => (
                       <div key={c.stationId} className="flex items-center gap-3 rounded-xl border border-gray-100 p-2.5 transition hover:border-gray-200 hover:bg-gray-25">
                         <span className={`icon-tile h-8 w-8 ${c.confidence === 'HIGH' ? 'bg-green-50 text-green' : ''}`}><Icon name="station" className="h-4 w-4" /></span>
-                        <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 font-medium text-navy">{c.name}<span className={c.confidence === 'HIGH' ? 'chip-green' : c.confidence === 'MEDIUM' ? 'chip-blue' : 'chip-amber'}>{c.confidence.toLowerCase()} match</span></div><div className="truncate text-xs text-gray-500">{c.reasons.join(' · ')}</div></div>
+                        <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-navy">{c.name}<span className={c.confidence === 'HIGH' ? 'chip-green' : c.confidence === 'MEDIUM' ? 'chip-blue' : 'chip-amber'}>{c.confidence.toLowerCase()} match</span></div><div className="text-xs text-gray-500 sm:truncate">{c.reasons.join(' · ')}</div></div>
                         <button className="btn-primary btn-sm" onClick={() => act(() => api(`/incidents/${id}/route`, { method: 'POST', body: { stationId: c.stationId, overrideReason: reason || undefined } }), `Sent to ${c.name}`)}>{c.stationId === inc.suggestedStationId && inc.status !== 'AWAITING_ACK' ? 'Confirm' : 'Send here'}</button>
                       </div>
                     ))}

@@ -47,30 +47,30 @@ function Inner() {
         {msg && <Notice tone="ok">{msg}</Notice>}
         <div className="card rtable-wrap">
           {!data ? <SkeletonRows /> : !rows.length ? <Empty icon="usercog" title="No users found" /> : (
-            <table className="table rtable">
-              <thead><tr><th>User</th><th>Role</th><th>Scope</th><th>2-step</th><th>Device</th><th>Status</th><th /></tr></thead>
+            <div className="md:-mx-5 md:overflow-x-auto md:px-5"><table className="table rtable">
+              <thead><tr><th>User</th><th><span className="xl:hidden">Role and scope</span><span className="hidden xl:inline">Role</span></th><th className="md:max-xl:hidden xl:min-w-[150px]">Scope</th><th className="whitespace-nowrap">2-step</th><th className="md:max-xl:hidden">Device</th><th>Status</th><th /></tr></thead>
               <tbody>{rows.map((u) => {
                 const locked = u.lockedUntil && new Date(u.lockedUntil) > new Date();
                 return (
                   <tr key={u.id}>
-                    <td data-label="User"><div className="flex items-center gap-3"><Avatar name={u.fullName} /><div className="min-w-0"><div className="font-medium text-navy">{u.fullName}</div><div className="truncate text-xs text-gray-500">{u.email}</div></div></div></td>
-                    <td data-label="Role"><span className="chip-blue">{ROLE_LABEL[u.role]}</span></td>
-                    <td data-label="Scope">{u.scopeNode.name}</td>
+                    <td data-label="User"><div className="flex items-center gap-3"><Avatar name={u.fullName} /><div className="min-w-0"><div className="font-medium text-navy">{u.fullName}</div><div className="truncate text-xs text-gray-500">{u.email}</div>{u.activeDevice && <div className="hidden truncate text-[11px] text-gray-400 md:max-xl:block">{u.activeDevice.deviceLabel ?? 'Device'} · {fmtAgo(u.activeDevice.lastSeenAt)}</div>}</div></div></td>
+                    <td data-label="Role"><span className="chip-blue">{ROLE_LABEL[u.role]}</span><div className="mt-1 hidden text-xs text-gray-600 md:max-xl:block">{u.scopeNode.name}</div></td>
+                    <td data-label="Scope" className="md:max-xl:hidden">{u.scopeNode.name}</td>
                     <td data-label="2-step">{u.totpEnabled ? <span className="chip-green"><Icon name="shield" className="h-3 w-3" />On</span> : u.totpResetPending ? <span className="chip-amber">Reset pending</span> : <span className="chip-gray">Off</span>}</td>
-                    <td data-label="Device" className="text-xs">{u.activeDevice ? `${u.activeDevice.deviceLabel ?? 'Device'} · ${fmtAgo(u.activeDevice.lastSeenAt)}` : <span className="text-gray-400">Signed out</span>}</td>
+                    <td data-label="Device" className="text-xs md:max-xl:hidden">{u.activeDevice ? `${u.activeDevice.deviceLabel ?? 'Device'} · ${fmtAgo(u.activeDevice.lastSeenAt)}` : <span className="text-gray-400">Signed out</span>}</td>
                     <td data-label="Status">{!u.active ? <span className="chip-gray">Disabled</span> : locked ? <span className="chip-amber">Locked</span> : <span className="chip-green">Active</span>}</td>
                     <td data-label="" className="whitespace-nowrap">{manage(u) && (
-                      <div className="flex flex-wrap justify-end gap-1.5">
+                      <div className="flex flex-wrap justify-end gap-1.5 md:flex-nowrap">
                         {u.activeDevice && <button className="btn-quiet btn-sm" data-tip="Sign out device" onClick={() => act(`/users/${u.id}/force-logout`, { reason: 'Admin action' }, 'Signed out')}><Icon name="logout" className="h-3.5 w-3.5" /></button>}
                         {locked && <button className="btn-quiet btn-sm" onClick={() => act(`/users/${u.id}/unlock`, {}, 'Unlocked')}>Unlock</button>}
                         {u.canReset2fa && (u.totpEnabled || u.totpResetPending) && <button className="btn-quiet btn-sm" onClick={() => setResetFor(u)}>Reset 2FA</button>}
-                        <button className="btn-ghost btn-sm" onClick={() => act(`/users/${u.id}/active`, { active: !u.active }, u.active ? 'Disabled' : 'Enabled')}>{u.active ? 'Disable' : 'Enable'}</button>
+                        <button className="btn-ghost btn-sm shrink-0" onClick={() => act(`/users/${u.id}/active`, { active: !u.active }, u.active ? 'Disabled' : 'Enabled')}>{u.active ? 'Disable' : 'Enable'}</button>
                       </div>
                     )}</td>
                   </tr>
                 );
               })}</tbody>
-            </table>
+            </table></div>
           )}
         </div>
       </div>

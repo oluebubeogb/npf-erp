@@ -28,10 +28,14 @@ body { @apply bg-gray-50 text-ink antialiased; font-feature-settings: "cv11", "s
   .card { @apply rounded-2xl border border-gray-200/80 bg-white p-5 shadow-card; }
   .card-hover { @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-lift; }
   .card-title { @apply text-[15px] font-semibold text-navy; }
-  .grid-cards { @apply grid gap-5 lg:gap-6; }
+  /* One column by default; minmax(0,1fr) tracks (and min-w-0 items) stop long or no-wrap content widening the grid on phones. */
+  .grid-cards { @apply grid grid-cols-1 gap-5 lg:gap-6; }
+  .grid-cards > * { @apply min-w-0; }
   .stack { @apply flex flex-col gap-5 lg:gap-6; }
   .h1 { @apply text-xl font-semibold tracking-tight text-navy md:text-2xl; }
   .h2 { @apply text-[15px] font-semibold text-navy; }
+  /* References, force numbers and codes: same font as the UI, fixed-width digits so columns line up. */
+  .ref-num { font-variant-numeric: tabular-nums slashed-zero; letter-spacing: .01em; }
   .muted { @apply text-sm text-gray-500; }
 
   /* Tables (turn into cards on phones via .rtable) */

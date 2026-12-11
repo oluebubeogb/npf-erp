@@ -64,12 +64,12 @@ function Inner() {
             <button onClick={() => toggle(n.id)} aria-label={open ? 'Collapse' : 'Expand'} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-white hover:text-navy"><Icon name={open ? 'chevronDown' : 'chevronRight'} className="h-4 w-4" /></button>
           ) : <span className="w-7 shrink-0" />}
           <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${on ? 'bg-white text-royal' : 'bg-gray-100 text-gray-400'}`}><Icon name={ICON[n.type] ?? 'hierarchy'} className="h-4 w-4" /></span>
-          <span className={`truncate text-sm font-medium ${on ? 'text-royal' : 'text-navy'}`}>{n.name}</span>
+          <span className={`min-w-0 truncate text-sm font-medium ${on ? 'text-royal' : 'text-navy'}`}>{n.name}</span>
           <span className="chip-gray hidden sm:inline-flex">{TYPE_LABEL[n.type]}</span>
-          <span className="ml-auto hidden font-mono text-[11px] text-gray-400 md:inline">{n.code}</span>
+          <span className="ml-auto ref-num hidden text-[11px] text-gray-400 md:inline">{n.code}</span>
           {children.length > 0 && <Drill href={`/hierarchy?under=${n.id}`} title={`View the ${children.length} unit${children.length === 1 ? '' : 's'} directly under ${n.name}`} className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">{children.length}</Drill>}
         </div>
-        {open && children.length > 0 && <ul className="ml-[18px] border-l border-gray-200 pl-2">{children.map(render)}</ul>}
+        {open && children.length > 0 && <ul className="ml-3 border-l border-gray-200 pl-1 sm:ml-[18px] sm:pl-2">{children.map(render)}</ul>}
       </li>
     );
   };
@@ -80,8 +80,8 @@ function Inner() {
       <div className="grid-cards lg:grid-cols-3">
         <div className="card lg:col-span-2">
           <div className="mb-3 flex items-center gap-3">
-            <div className="relative flex-1"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Find a command or unit" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-            <button className="btn-quiet btn-sm" onClick={() => setCollapsed(new Set(collapsed.size ? [] : nodes.filter((n) => (kids.get(n.id) ?? []).length).map((n) => n.id)))}>{collapsed.size ? 'Expand all' : 'Collapse all'}</button>
+            <div className="relative min-w-0 flex-1"><Icon name="search" className="absolute left-3 top-3 h-4 w-4 text-gray-400" /><input className="input pl-9" placeholder="Find a command or unit" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+            <button className="btn-quiet btn-sm shrink-0" onClick={() => setCollapsed(new Set(collapsed.size ? [] : nodes.filter((n) => (kids.get(n.id) ?? []).length).map((n) => n.id)))}>{collapsed.size ? 'Expand all' : 'Collapse all'}</button>
           </div>
           {chips.length > 0 && <div className="mb-3"><FilterChips chips={chips} onClear={() => chips[0].onRemove()} count={under ? (kids.get(under) ?? []).length : undefined} noun="unit" /></div>}
           <ErrorNote error={error} />

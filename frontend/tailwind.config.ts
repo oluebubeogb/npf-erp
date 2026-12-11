@@ -31,7 +31,7 @@ const config: Config = {
         '3xl': ['1.75rem', { lineHeight: '2.1rem' }],
         '4xl': ['2.1rem', { lineHeight: '2.4rem' }],
       },
-      fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'] },
+      fontFamily: { sans: ['Inter Variable', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'] },
       borderRadius: { xl: '14px', '2xl': '18px' },
       boxShadow: {
         card: '0 1px 2px rgba(19,23,75,.04), 0 4px 16px -6px rgba(19,23,75,.08)',

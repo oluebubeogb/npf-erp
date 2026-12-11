@@ -67,16 +67,16 @@ export default function DocsPage() {
   return (
     <div>
       <PageHeader title="User guide" subtitle="How to use the platform, step by step" icon="book" />
-      <div className="grid-cards lg:grid-cols-[250px_minmax(0,1fr)]">
+      <div className="grid-cards lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="card !p-3">
             <div className="relative mb-2"><Icon name="search" className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" /><input className="input h-9 pl-9 text-sm" placeholder="Find a topic" value={q} onChange={(e) => setQ(e.target.value)} /></div>
             <nav className="thin-scroll flex gap-1 overflow-x-auto lg:max-h-[calc(100dvh-200px)] lg:flex-col lg:overflow-y-auto" aria-label="Contents">
               {shown.map((s) => (
                 <a key={s.id} href={`#${s.id}`} onClick={() => setOpen((o) => new Set(o).add(s.id))}
-                  className={`flex shrink-0 items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition ${active === s.id ? 'bg-amber-100 font-medium text-royal' : 'text-gray-600 hover:bg-gray-50 hover:text-navy'}`}>
-                  <Icon name={s.icon} className={`h-4 w-4 shrink-0 ${active === s.id ? 'text-royal' : 'text-gray-400'}`} />
-                  <span className="truncate">{s.title}</span>
+                  className={`flex shrink-0 items-start gap-2.5 rounded-xl px-2.5 py-2 text-sm transition ${active === s.id ? 'bg-amber-100 font-medium text-royal' : 'text-gray-600 hover:bg-gray-50 hover:text-navy'}`}>
+                  <Icon name={s.icon} className={`mt-0.5 h-4 w-4 shrink-0 ${active === s.id ? 'text-royal' : 'text-gray-400'}`} />
+                  <span className="whitespace-nowrap leading-snug lg:whitespace-normal">{s.title}</span>
                 </a>
               ))}
             </nav>

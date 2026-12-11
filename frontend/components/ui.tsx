@@ -63,17 +63,18 @@ export function Card({ title, icon, actions, children, className = '', pad = tru
   );
 }
 
-export function Stat({ label, value, icon, tone, hint, href }: { label: string; value: React.ReactNode; icon: string; tone?: 'alert' | 'ok' | 'blue'; hint?: string; href?: string }) {
+/** `compact`: on phones the tile stacks (icon above, label may wrap) so four fit in a 2×2 grid. */
+export function Stat({ label, value, icon, tone, hint, href, compact }: { label: string; value: React.ReactNode; icon: string; tone?: 'alert' | 'ok' | 'blue'; hint?: string; href?: string; compact?: boolean }) {
   const tile = tone === 'alert' ? 'bg-navy text-yellow' : tone === 'ok' ? 'bg-green-50 text-green' : tone === 'blue' ? 'bg-royal-50 text-royal' : 'bg-gray-100 text-gray-500';
-  const cls = `card card-hover flex items-center gap-4 !p-4 ${tone === 'alert' ? 'ring-1 ring-amber-200' : ''}`;
+  const cls = `card card-hover flex ${compact ? 'flex-col items-start gap-2 !p-3 sm:flex-row sm:items-center sm:gap-4 sm:!p-4' : 'items-center gap-4 !p-4'} ${tone === 'alert' ? 'ring-1 ring-amber-200' : ''}`;
   const body = (<>
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${tile}`}><Icon name={icon} className="h-5 w-5" /></span>
+      <span className={`grid shrink-0 place-items-center rounded-xl ${compact ? 'h-8 w-8 sm:h-11 sm:w-11' : 'h-11 w-11'} ${tile}`}><Icon name={icon} className={compact ? 'h-4 w-4 sm:h-5 sm:w-5' : 'h-5 w-5'} /></span>
       <div className="min-w-0">
-        <div className="truncate text-xs font-medium text-gray-500">{label}</div>
+        <div className={`text-xs font-medium text-gray-500 ${compact ? 'leading-snug sm:truncate' : 'truncate'}`}>{label}</div>
         <div className="text-2xl font-semibold tabular-nums tracking-tight text-navy">{value}</div>
         {hint && <div className="truncate text-[11px] text-gray-400">{hint}</div>}
       </div>
-      {href && <Icon name="chevronRight" className="ml-auto h-4 w-4 shrink-0 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-royal" />}
+      {href && <Icon name="chevronRight" className={`${compact ? 'hidden sm:block' : ''} ml-auto h-4 w-4 shrink-0 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-royal`} />}
     </>);
   if (href) return <Link href={href} className={`group ${cls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal focus-visible:ring-offset-2`} aria-label={`${label}: view records`}>{body}</Link>;
   return <div className={cls}>{body}</div>;

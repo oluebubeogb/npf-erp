@@ -42,7 +42,7 @@ function Inner() {
 
   return (
     <div>
-      <PageHeader title="Officers" subtitle={data ? <><Drill href={`/personnel${qs({ node: nodeParam, station: stationParam })}`} title="View all officers">{scoped.length} officers</Drill> · <Drill href={`/personnel${qs({ status: 'on_duty', node: nodeParam, station: stationParam })}`} title="View officers on duty now">{on} on duty now</Drill></> : undefined} icon="officers">
+      <PageHeader title="Personnel" subtitle={data ? <><Drill href={`/personnel${qs({ node: nodeParam, station: stationParam })}`} title="View all officers">{scoped.length} officers</Drill> · <Drill href={`/personnel${qs({ status: 'on_duty', node: nodeParam, station: stationParam })}`} title="View officers on duty now">{on} on duty now</Drill></> : undefined} icon="officers">
         {canEdit && <button className="btn-primary" onClick={() => setCreating(true)}><Icon name="plus" className="h-4 w-4" />Add officer</button>}
       </PageHeader>
       <div className="stack">
@@ -59,7 +59,7 @@ function Inner() {
               <tbody>{rows.map((p) => (
                 <tr key={p.id}>
                   <td data-label="Officer"><div className="flex items-center gap-3"><Avatar name={p.fullName} /><div><div className="font-medium text-navy">{p.fullName}</div><div className="text-xs text-gray-500">{p.rank}</div></div></div></td>
-                  <td data-label="Force no." className="font-mono text-xs">{p.forceNumber}</td>
+                  <td data-label="Force no." className="ref-num text-xs">{p.forceNumber}</td>
                   <td data-label="Posted to">{p.orgNode.name}</td>
                   <td data-label="Duty">{p.onDuty ? <span className="chip-green"><span className="h-1.5 w-1.5 rounded-full bg-green" />On duty</span> : <span className="chip-gray">Off</span>}</td>
                   <td data-label="Account" className="text-xs">{p.user ? p.user.email : <span className="text-gray-400">No login</span>}</td>

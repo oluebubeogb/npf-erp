@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from 'next';
+// Inter is bundled with the app (no call to Google Fonts), so every device shows the same font.
+import '@fontsource-variable/inter';
 import './globals.css';
 
 export const metadata: Metadata = {

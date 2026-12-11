@@ -60,11 +60,11 @@ export default function OverviewPage() {
       </PageHeader>
       <div className="stack">
         <ErrorNote error={error} />
-        <div className="grid-cards grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Open incidents" value={data ? open : '—'} icon="siren" tone="blue" href={data ? '/incidents?status=open' : undefined} />
-          <Stat label="Open P1 · life at risk" value={data ? p1 : '—'} icon="bolt" tone={p1 ? 'alert' : undefined} href={data ? '/incidents?status=open&priority=P1' : undefined} />
-          <Stat label="Escalated, not acknowledged" value={data ? esc : '—'} icon="escalation" tone={esc ? 'alert' : undefined} href={data ? '/incidents?status=AWAITING_ACK&escalated=true' : undefined} />
-          <Stat label="Officers on duty" value={data?.onDuty ?? '—'} icon="officers" tone="ok" href={data ? '/personnel?status=on_duty' : undefined} />
+        <div className="grid-cards grid-cols-2 !gap-3 sm:!gap-5 xl:grid-cols-4 lg:!gap-6">
+          <Stat compact label="Open incidents" value={data ? open : '—'} icon="siren" tone="blue" href={data ? '/incidents?status=open' : undefined} />
+          <Stat compact label="Open P1 · life at risk" value={data ? p1 : '—'} icon="bolt" tone={p1 ? 'alert' : undefined} href={data ? '/incidents?status=open&priority=P1' : undefined} />
+          <Stat compact label="Escalated, not acknowledged" value={data ? esc : '—'} icon="escalation" tone={esc ? 'alert' : undefined} href={data ? '/incidents?status=AWAITING_ACK&escalated=true' : undefined} />
+          <Stat compact label="Officers on duty" value={data?.onDuty ?? '—'} icon="officers" tone="ok" href={data ? '/personnel?status=on_duty' : undefined} />
         </div>
         <div className="grid-cards xl:grid-cols-3">
           <Card title="Open incidents" icon="siren" className="xl:col-span-2" actions={<Link href="/incidents" className="btn-quiet btn-sm">View board<Icon name="chevronRight" className="h-3.5 w-3.5" /></Link>}>

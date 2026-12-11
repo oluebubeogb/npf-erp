@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthProvider';
 import { api, ROLE_LABEL } from '@/lib/api';
 import { NAV, visibleNav, type NavItem } from '@/lib/nav';
@@ -24,20 +24,20 @@ const isActive = (href: string, path: string) => (href === '/' ? path === '/' : 
 function NavLinks({ items, path, onNavigate, unread }: { items: NavItem[]; path: string; onNavigate?: () => void; unread: number }) {
   const groups = ['Operations', 'Organisation', 'Oversight', 'Account'] as const;
   return (
-    <nav className="flex flex-col gap-5">
+    <nav className="flex flex-col gap-5 [@media(max-height:860px)]:gap-3">
       {groups.map((g) => {
         const list = items.filter((n) => n.group === g);
         if (!list.length) return null;
         return (
           <div key={g}>
-            <div className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[.14em] text-white/35">{g}</div>
+            <div className="mb-1.5 px-3 [@media(max-height:860px)]:mb-1 text-[10.5px] font-semibold uppercase tracking-[.14em] text-white/35">{g}</div>
             <div className="flex flex-col gap-0.5">
               {list.map((n) => {
                 const on = isActive(n.href, path);
                 return (
                   <Link key={n.href} href={n.href === '/notifications' && unread > 0 ? '/notifications?unread=1' : n.href} onClick={onNavigate} aria-current={on ? 'page' : undefined}
-                    className={`group flex min-h-[42px] items-center gap-3 rounded-xl px-2 text-[12.5px] font-medium transition duration-150 ${on ? 'bg-amber-100 text-royal shadow-sm' : 'text-white/65 hover:bg-white/[.06] hover:text-white'}`}>
-                    <span className={`grid h-8 w-8 place-items-center rounded-lg transition ${on ? 'bg-white text-royal' : 'bg-white/[.06] text-white/45 group-hover:text-white/80'}`}><Icon name={n.icon} className="h-[17px] w-[17px]" /></span>
+                    className={`group flex min-h-[42px] items-center gap-3 [@media(max-height:860px)]:min-h-[34px] rounded-xl px-2 text-[12.5px] font-medium transition duration-150 ${on ? 'bg-amber-100 text-royal shadow-sm' : 'text-white/65 hover:bg-white/[.06] hover:text-white'}`}>
+                    <span className={`grid h-8 w-8 [@media(max-height:860px)]:h-7 [@media(max-height:860px)]:w-7 place-items-center rounded-lg transition ${on ? 'bg-white text-royal' : 'bg-white/[.06] text-white/45 group-hover:text-white/80'}`}><Icon name={n.icon} className="h-[17px] w-[17px]" /></span>
                     <span className="flex-1 truncate">{n.label}</span>
                     {n.href === '/notifications' && unread > 0 && <span className={`rounded-full px-1.5 text-[11px] font-bold ${on ? 'bg-royal text-white' : 'bg-yellow text-ink'}`}>{unread}</span>}
                   </Link>
@@ -53,16 +53,19 @@ function NavLinks({ items, path, onNavigate, unread }: { items: NavItem[]; path:
 
 function SidebarBody({ path, onNavigate, unread }: { path: string; onNavigate?: () => void; unread: number }) {
   const { me } = useAuth();
+  const scroller = useRef<HTMLDivElement>(null);
+  // Keep the current page's menu item in view when the menu is taller than the screen (e.g. 1366×768 laptops).
+  useEffect(() => { scroller.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' }); }, [path, me]);
   if (!me) return null;
   return (
     <div className="flex h-full flex-col">
-      <Link href="/" onClick={onNavigate} className="flex items-center gap-3 px-5 pb-5 pt-6">
+      <Link href="/" onClick={onNavigate} className="flex items-center gap-3 px-5 pb-5 pt-6 [@media(max-height:860px)]:pb-3 [@media(max-height:860px)]:pt-4">
         <LogoBadge size={42} />
         <Wordmark dark />
       </Link>
-      <div className="mx-5 mb-4 h-px bg-gradient-to-r from-white/0 via-white/15 to-white/0" />
-      <div className="nav-scroll flex-1 overflow-y-auto px-3 pb-4"><NavLinks items={visibleNav(me.role)} path={path} onNavigate={onNavigate} unread={unread} /></div>
-      <div className="border-t border-white/10 px-5 py-4 text-[11px] leading-relaxed text-white/40">
+      <div className="mx-5 mb-4 [@media(max-height:860px)]:mb-2 h-px bg-gradient-to-r from-white/0 via-white/15 to-white/0" />
+      <div ref={scroller} className="nav-scroll flex-1 overflow-y-auto px-3 pb-4"><NavLinks items={visibleNav(me.role)} path={path} onNavigate={onNavigate} unread={unread} /></div>
+      <div className="border-t border-white/10 px-5 py-4 [@media(max-height:860px)]:py-2.5 text-[11px] leading-relaxed text-white/40">
         Authorised use only. Every action is logged.
         <div className="mt-1 flex h-1 overflow-hidden rounded-full"><span className="flex-1 bg-royal" /><span className="flex-1 bg-yellow" /><span className="flex-1 bg-green" /></div>
       </div>
@@ -71,7 +74,7 @@ function SidebarBody({ path, onNavigate, unread }: { path: string; onNavigate?: 
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { me, platform, live, signOut, toasts, dismiss, reload } = useAuth();
+  const { me, platform, live, liveConfigured, signOut, toasts, dismiss, reload } = useAuth();
   const pathname = usePathname();
   const [unread, setUnread] = useState(0);
   const [drawer, setDrawer] = useState(false);
@@ -131,9 +134,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <Icon name="shield" className="h-4 w-4" />{platform.mode === 'DIRECT' ? 'Direct' : 'Audited'}
                 </Link>
               )}
-              <span className="icon-btn cursor-default" data-tip={live ? 'Live updates on' : 'Reconnecting… (refreshing every 15s)'} tabIndex={0} aria-label={live ? 'Live' : 'Offline'}>
+              {/* No live socket configured (PUBLIC_API_URL unset) is a normal setup, not an error: show auto-refresh, not crossed-out wifi. */}
+              <span className="icon-btn cursor-default" data-tip={live ? 'Live updates on' : liveConfigured === false ? 'Auto-refresh every 15 seconds' : 'Reconnecting… (refreshing every 15s)'} tabIndex={0} aria-label={live ? 'Live' : liveConfigured === false ? 'Auto-refresh' : 'Reconnecting'}>
                 <span className="relative">
-                  <Icon name={live ? 'live' : 'offline'} className={`h-[18px] w-[18px] ${live ? 'text-green' : 'text-gray-400'}`} />
+                  <Icon name={live ? 'live' : liveConfigured === false ? 'refresh' : 'offline'} className={`h-[18px] w-[18px] ${live ? 'text-green' : 'text-gray-400'}`} />
                   {live && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 animate-live-dot rounded-full bg-green ring-2 ring-white" />}
                 </span>
               </span>
