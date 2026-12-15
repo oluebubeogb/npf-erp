@@ -71,7 +71,7 @@ const incidentFeatures = (inc: MapIncident[]) => fc(inc.filter((i) => i.lat != n
 
 interface AreaResult { ring: LngLat[]; stations: MapStation[]; incidents: MapIncident[] }
 
-export default function CisMap(props: MapProps) {
+export function MapLibreMap(props: MapProps) {
   const { stations = [], incidents = [], height = 420, className = '', pick, onPick, focus, onArea, initialArea } = props;
   const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -99,7 +99,7 @@ export default function CisMap(props: MapProps) {
   const features = live ?? h.present;
   const selected = features.find((f) => f.id === sel) ?? null;
 
-  useEffect(() => { runtimeConfig().then(setCfg).catch(() => setCfg({ wsUrl: '', styleUrl: '', tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', mapCenter: [9.0579, 7.4951], mapZoom: 12 })); }, []);
+  useEffect(() => { runtimeConfig().then(setCfg).catch(() => setCfg({ wsUrl: '', styleUrl: '', tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', mapCenter: [9.0579, 7.4951], mapZoom: 12, mapProvider: 'maplibre' })); }, []);
 
   // ---- create the map once ----
   useEffect(() => {
@@ -407,6 +407,8 @@ export default function CisMap(props: MapProps) {
     </div>
   );
 }
+
+export default MapLibreMap;
 
 function esc(s: unknown) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!)); }
 
