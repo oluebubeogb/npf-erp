@@ -70,7 +70,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   return data as T;
 }
 
-export interface RuntimeConfig { wsUrl: string; styleUrl: string; tileUrl: string; mapCenter: [number, number]; mapZoom: number }
+export interface RuntimeConfig { wsUrl: string; styleUrl: string; tileUrl: string; mapCenter: [number, number]; mapZoom: number; mapProvider: 'maplibre' | 'google'; googleMapsApiKey?: string }
 let cfg: Promise<RuntimeConfig> | null = null;
 export function runtimeConfig(): Promise<RuntimeConfig> {
   if (!cfg) cfg = fetch('/api/runtime-config').then((r) => r.json());

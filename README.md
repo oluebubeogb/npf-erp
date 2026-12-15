@@ -118,7 +118,7 @@ Browser ──HTTPS──> frontend (Next.js 14, :3000) ──/api proxy──> 
 ```
 
 - `backend/` — Spring Boot 3.4 / Java 21 / Maven (wrapper included, dependencies pinned). Spring Security (JWT, Argon2), JPA + Hibernate Spatial + PostGIS, Flyway (`src/main/resources/db/migration`, additive only), Spring Kafka, Redis, Bucket4j. The same image runs the API (`NPF_ROLE=api`, default; also seeds and migrates) and the escalation worker (`NPF_ROLE=worker`).
-- `frontend/` — Next.js 14 App Router + Tailwind (brand palette only; **no red**) + the **CisTech Map** (MapLibre GL, OpenFreeMap tiles) with drawing, measurement and area-select tools. A server-side proxy (`app/api/[...path]`) keeps the refresh token in an httpOnly cookie on the dashboard's own domain and forwards `X-Forwarded-For` unchanged.
+- `frontend/` — Next.js 14 App Router + Tailwind (brand palette only; **no red**) + configurable maps: MapLibre GL/OpenFreeMap by default, or Google Maps JavaScript API when `MAP_PROVIDER=google` and `GOOGLE_MAPS_API_KEY` are set. The Google renderer supports station/incident markers, map picking, focus and area boundaries. A server-side proxy (`app/api/[...path]`) keeps the refresh token in an httpOnly cookie on the dashboard's own domain and forwards `X-Forwarded-For` unchanged.
 - `scripts/smoke-test.js` — end-to-end test (Node 18+, no packages). Needs `SEED_PILOT_DATA=true` with `SEED_USER_PASSWORD`; pilot/staging only.
 - `mobile/` — officer app is next phase (see its README). APIs already accept `X-Device-Id`.
 - `docker-compose.yml` — postgres, redis, kafka, backend, worker, frontend. Health checks use Spring Actuator.
@@ -129,6 +129,8 @@ Browser ──HTTPS──> frontend (Next.js 14, :3000) ──/api proxy──> 
 cp .env.example .env      # fill in the required values
 docker compose up -d --build
 ```
+
+To use Google Maps, enable the Maps JavaScript API in a Google Cloud project, set `MAP_PROVIDER=google` and `GOOGLE_MAPS_API_KEY` in `.env` / Coolify, and restrict that key to the Maps JavaScript API and the dashboard's HTTP referrers. The key is delivered to browsers by the runtime config endpoint, so it must be a referrer-restricted browser key; it is not a server secret. If the provider is set to Google without a key, the app falls back to MapLibre. Google Maps billing and usage limits are managed in Google Cloud.
 
 For local HTTP set `COOKIE_SECURE=false`, `CORS_ORIGINS=http://localhost:3000`, `PUBLIC_API_URL=http://localhost:4000` and create `docker-compose.override.yml` publishing ports 3000 and 4000.
 

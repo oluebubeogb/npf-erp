@@ -201,6 +201,8 @@ services:
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.npf.beuden.com.ng}
       MAP_TILE_URL: ${MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
       MAP_STYLE_URL: ${MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
+      MAP_PROVIDER: ${MAP_PROVIDER:-maplibre}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       MAP_CENTER_LAT: ${MAP_CENTER_LAT:-9.0579}
       MAP_CENTER_LNG: ${MAP_CENTER_LNG:-7.4951}
       MAP_ZOOM: ${MAP_ZOOM:-12}
