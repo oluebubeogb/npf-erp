@@ -26,8 +26,10 @@ public class StationsService {
   /** Patterns joined for `LIKE ANY(string_to_array(?, '|'))`. */
   public static String likeArg(String[] likes) { return String.join("|", likes); }
 
-  private static final String SELECT = "SELECT s.id, s.org_node_id AS \"orgNodeId\", s.official_code AS \"officialCode\", s.name, s.lat, s.lng, s.address, s.duty_phone AS \"dutyPhone\", " +
-      "s.verified, s.active, n.path, n.type AS \"nodeType\", ST_AsGeoJSON(s.aor) AS aor FROM station s JOIN org_node n ON n.id = s.org_node_id ";
+  private static final String SELECT = "SELECT s.id, s.org_node_id AS \"orgNodeId\", s.official_code AS \"officialCode\", s.source_record_id AS \"sourceRecordId\", " +
+      "pr.import_status AS \"sourceImportStatus\", s.name, s.lat, s.lng, s.address, s.duty_phone AS \"dutyPhone\", " +
+      "s.verified, s.active, n.path, n.type AS \"nodeType\", ST_AsGeoJSON(s.aor) AS aor " +
+      "FROM station s JOIN org_node n ON n.id = s.org_node_id LEFT JOIN plateau_facility_review pr ON pr.source_record_id = s.source_record_id ";
 
   private List<Map<String, Object>> rows(String sql, Object... args) {
     List<Map<String, Object>> out = jdbc.queryForList(sql, args);
@@ -119,7 +121,7 @@ public class StationsService {
     List<Map<String, Object>> rows = jdbc.queryForList(
         "WITH pt AS (SELECT ST_SetSRID(ST_MakePoint(?, ?), 4326) AS g) " +
         "SELECT s.id, s.name, s.official_code, s.verified, n.path, ST_Distance(s.location, pt.g::geography) AS distance_m, COALESCE(ST_Contains(s.aor, pt.g), false) AS in_aor " +
-        "FROM station s JOIN org_node n ON n.id = s.org_node_id, pt WHERE s.active = true AND n.path LIKE ANY(string_to_array(?, '|')) " +
+        "FROM station s JOIN org_node n ON n.id = s.org_node_id, pt WHERE s.active = true AND (s.source_record_id IS NULL OR s.verified = true) AND n.path LIKE ANY(string_to_array(?, '|')) " +
         "ORDER BY in_aor DESC, distance_m ASC LIMIT ?", lng, lat, likeArg(likes), limit);
     List<Map<String, Object>> out = new ArrayList<>();
     for (Map<String, Object> r : rows) {
