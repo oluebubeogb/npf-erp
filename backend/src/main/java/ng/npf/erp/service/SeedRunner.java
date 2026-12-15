@@ -70,6 +70,40 @@ public class SeedRunner implements ApplicationRunner {
     OrgNode fhq = node("FHQ", "FORCE_HQ", "Force Headquarters, Abuja", null);
     OrgNode z7 = node("Z7", "ZONE", "Zone 7 Headquarters, Abuja", fhq);
     OrgNode z2 = node("Z2", "ZONE", "Zone 2 Headquarters, Onikan Lagos", fhq);
+    // Plateau hierarchy scaffold from NPF Zone 4 public structure and Plateau Command's 2023
+    // PPRO division listing. Confirm the current establishment with Plateau Command before operational use.
+    OrgNode z4 = node("Z4", "ZONE", "Zone 4 Headquarters, Makurdi", fhq);
+    OrgNode plateau = node("PLT", "STATE_COMMAND", "Plateau State Police Command", z4);
+    OrgNode pltMetro = node("PLT-METRO-AC", "AREA_COMMAND", "Jos Metro Area Command", plateau);
+    OrgNode pltBukuru = node("PLT-BUKURU-AC", "AREA_COMMAND", "Bukuru Area Command", plateau);
+    OrgNode pltLangtang = node("PLT-LANGTANG-AC", "AREA_COMMAND", "Langtang Area Command", plateau);
+    OrgNode pltPankshin = node("PLT-PANKSHIN-AC", "AREA_COMMAND", "Pankshin Area Command", plateau);
+    // Area Command -> Division groupings listed in the Plateau State Command PPRO release (2023).
+    for (String[] d : new String[][] {
+        {"PLT-A-DIV", "A Division", "PLT-METRO-AC"}, {"PLT-LARANTO-DIV", "Laranto Division", "PLT-METRO-AC"},
+        {"PLT-BASSA-DIV", "Bassa Division", "PLT-METRO-AC"}, {"PLT-ANGWARE-DIV", "Angware Division", "PLT-METRO-AC"},
+        {"PLT-C-DIV", "C Division", "PLT-METRO-AC"}, {"PLT-NASARAWA-GWONG-DIV", "Nasarawa Gwong Division", "PLT-METRO-AC"},
+        {"PLT-JENGRE-DIV", "Jengre Division", "PLT-METRO-AC"}, {"PLT-ANGWAN-ROGO-DIV", "Angwan Rogo Division", "PLT-METRO-AC"},
+        {"PLT-ANGLO-JOS-DIV", "Anglo-Jos Division", "PLT-BUKURU-AC"}, {"PLT-RIYOM-DIV", "Riyom Division", "PLT-BUKURU-AC"},
+        {"PLT-KADUNA-VOM-DIV", "Kaduna-Vom Division", "PLT-BUKURU-AC"}, {"PLT-BARKIN-LADI-DIV", "Barkin Ladi Division", "PLT-BUKURU-AC"},
+        {"PLT-RANTYA-DIV", "Rantya Division", "PLT-BUKURU-AC"}, {"PLT-B-DIV", "B Division", "PLT-BUKURU-AC"},
+        {"PLT-WASE-DIV", "Wase Division", "PLT-LANGTANG-AC"}, {"PLT-BASHAR-DIV", "Bashar Division", "PLT-LANGTANG-AC"},
+        {"PLT-LANGTANG-NORTH-DIV", "Langtang North Division", "PLT-LANGTANG-AC"}, {"PLT-LANGTANG-SOUTH-DIV", "Langtang South Division", "PLT-LANGTANG-AC"},
+        {"PLT-NAMU-DIV", "Namu Division", "PLT-LANGTANG-AC"}, {"PLT-QUAAN-PAN-DIV", "Qua'an Pan Division", "PLT-LANGTANG-AC"},
+        {"PLT-SHENDAM-DIV", "Shendam Division", "PLT-LANGTANG-AC"}, {"PLT-MIKANG-DIV", "Mikang Division", "PLT-LANGTANG-AC"},
+        {"PLT-PANKSHIN-DIV", "Pankshin Division", "PLT-PANKSHIN-AC"}, {"PLT-MANGU-DIV", "Mangu Division", "PLT-PANKSHIN-AC"},
+        {"PLT-GINDIRI-DIV", "Gindiri Division", "PLT-PANKSHIN-AC"}, {"PLT-BOKKOS-DIV", "Bokkos Division", "PLT-PANKSHIN-AC"},
+        {"PLT-KANKE-DIV", "Kanke Division", "PLT-PANKSHIN-AC"}, {"PLT-DENGI-KANAM-DIV", "Dengi/Kanam Division", "PLT-PANKSHIN-AC"}
+    }) {
+      OrgNode parent = switch (d[2]) {
+        case "PLT-METRO-AC" -> pltMetro;
+        case "PLT-BUKURU-AC" -> pltBukuru;
+        case "PLT-LANGTANG-AC" -> pltLangtang;
+        default -> pltPankshin;
+      };
+      node(d[0], "DIVISION", d[1], parent);
+    }
+    seedPlateauFacilities(pltMetro, pltBukuru, pltLangtang, pltPankshin);
     OrgNode fct = node("FCT", "FCT_COMMAND", "FCT Police Command", z7);
     node("NIG", "STATE_COMMAND", "Niger State Police Command", z7);
     node("KAD", "STATE_COMMAND", "Kaduna State Police Command", z7);
@@ -169,6 +203,66 @@ public class SeedRunner implements ApplicationRunner {
     }
     log.info("Pilot accounts ready (password from SEED_USER_PASSWORD). Set SEED_PILOT_DATA=false once real accounts exist.");
     pilotIncidents.seed(Env.opt("SEED_EMAIL_DOMAIN", "beuden.com.ng"));
+  }
+
+  /** Populate the full supplied Plateau directory. Pins stay visibly unverified until field-checked. */
+  private void seedPlateauFacilities(OrgNode metro, OrgNode bukuru, OrgNode langtang, OrgNode pankshin) {
+    OrgNode metroPending = node("PLT-METRO-PENDING-DIV", "DIVISION", "Provisional grouping — division not stated in source", metro);
+    OrgNode bukuruPending = node("PLT-BUKURU-PENDING-DIV", "DIVISION", "Provisional grouping — division not stated in source", bukuru);
+    metroPending.active = false; nodes.save(metroPending);
+    bukuruPending.active = false; nodes.save(bukuruPending);
+    OrgNode marit = node("PLT-MARIT-DIV", "DIVISION", "D Division Marit (public directory listing; confirm)", bukuru);
+
+    Map<String, OrgNode> areas = Map.of("PLT-METRO-AC", metro, "PLT-BUKURU-AC", bukuru,
+        "PLT-LANGTANG-AC", langtang, "PLT-PANKSHIN-AC", pankshin);
+    List<Map<String, Object>> records = jdbc.queryForList("SELECT source_record_id, facility_name, source_hierarchy_level, latitude, longitude, " +
+        "proposed_area_command_code, proposed_division_code, import_status FROM plateau_facility_review ORDER BY source_record_id");
+    for (Map<String, Object> r : records) {
+      String sourceId = String.valueOf(r.get("source_record_id"));
+      String level = String.valueOf(r.get("source_hierarchy_level"));
+      String facilityName = String.valueOf(r.get("facility_name"));
+      String divisionCode = (String) r.get("proposed_division_code");
+      String areaCode = (String) r.get("proposed_area_command_code");
+      OrgNode stationNode;
+
+      if ("Area Command".equals(level)) {
+        stationNode = areas.getOrDefault(areaCode, metro);
+      } else if ("Divisional Headquarters".equals(level) && "7".equals(sourceId)) {
+        // The source labels a Marit HQ, but it is absent from the published division list.
+        stationNode = marit;
+      } else if ("Divisional Headquarters".equals(level) && divisionCode != null) {
+        stationNode = nodes.findByCode(divisionCode).orElse(null);
+        if (stationNode == null) {
+          OrgNode parent = "PLT-BUKURU-AC".equals(areaCode) ? bukuruPending : metroPending;
+          stationNode = createPlateauPost(sourceId, facilityName, parent);
+        }
+      } else {
+        OrgNode parent = divisionCode == null ? null : nodes.findByCode(divisionCode).orElse(null);
+        if (parent == null) parent = "PLT-BUKURU-AC".equals(areaCode) ? bukuruPending : metroPending;
+        stationNode = createPlateauPost(sourceId, facilityName, parent);
+      }
+
+      double lat = ((Number) r.get("latitude")).doubleValue();
+      double lng = ((Number) r.get("longitude")).doubleValue();
+      jdbc.update("INSERT INTO station (id, org_node_id, official_code, name, lat, lng, verified, active, source_record_id) " +
+          "VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, false, true, ?) ON CONFLICT (org_node_id) DO UPDATE SET " +
+          "official_code = EXCLUDED.official_code, name = EXCLUDED.name, lat = EXCLUDED.lat, lng = EXCLUDED.lng, " +
+          "verified = false, active = true, source_record_id = EXCLUDED.source_record_id, updated_at = now()",
+          stationNode.id, stationNode.code, "Area Command".equals(level) || "Divisional Headquarters".equals(level) ? stationNode.name : facilityName,
+          lat, lng, sourceId);
+
+      boolean possibleDuplicate = Set.of("66", "67", "68", "69", "74", "75", "76", "77", "79", "83", "84").contains(sourceId);
+      String status = "Area Command".equals(level) ? "IMPORTED_ACTIVE_AREA_COMMAND"
+          : possibleDuplicate ? "IMPORTED_ACTIVE_POSSIBLE_DUPLICATE"
+          : "Police Facility".equals(level) ? "IMPORTED_ACTIVE_TYPE_UNCLEAR"
+          : (divisionCode == null && !"Divisional Headquarters".equals(level)) ? "IMPORTED_ACTIVE_PARENT_PROVISIONAL"
+          : "IMPORTED_ACTIVE_UNVERIFIED";
+      jdbc.update("UPDATE plateau_facility_review SET import_status = ? WHERE source_record_id = ?", status, sourceId);
+    }
+  }
+
+  private OrgNode createPlateauPost(String sourceId, String name, OrgNode parent) {
+    return node("PLT-FAC-" + sourceId, "POST", name, parent);
   }
 
   private AppUser mk(String email, String name, String role, UUID scope, String hash) {

@@ -23,13 +23,14 @@ export default function MapPage() {
   const inc = useApi<MapIncident[]>('/incidents?open=true');
   useLive(() => { void inc.reload(); }, ['incident.updated', 'incident.escalated']);
   const open = inc.data?.length ?? 0;
+  const activeStations = (st.data ?? []).filter((x) => x.active !== false);
   const counts = {
-    v: (st.data ?? []).filter((x) => x.verified).length, u: (st.data ?? []).filter((x) => !x.verified).length,
+    v: activeStations.filter((x) => x.verified).length, u: activeStations.filter((x) => !x.verified).length,
     p12: (inc.data ?? []).filter((x) => x.priority === 'P1' || x.priority === 'P2').length, p34: (inc.data ?? []).filter((x) => x.priority === 'P3' || x.priority === 'P4').length,
   };
   return (
     <div>
-      <PageHeader title="Live map" subtitle={<><Drill href="/stations" title="View all stations">{st.data?.length ?? 0} stations</Drill> · <Drill href="/incidents?status=open" title="View open incidents">{open} open incident{open === 1 ? '' : 's'}</Drill></>} icon="map" />
+      <PageHeader title="Live map" subtitle={<><Drill href="/stations" title="View all stations">{activeStations.length} active stations</Drill> · <Drill href="/incidents?status=open" title="View open incidents">{open} open incident{open === 1 ? '' : 's'}</Drill></>} icon="map" />
       <div className="stack">
         <ErrorNote error={st.error || inc.error} />
         <div className="flex flex-wrap gap-2">
@@ -40,7 +41,7 @@ export default function MapPage() {
           ) : <span key={l.label} className="chip-gray bg-white ring-1 ring-gray-200"><span className={`h-2.5 w-2.5 rounded-full ${l.dot}`} />{l.label}</span>)}
           <span className="ml-auto hidden items-center gap-1 text-xs text-gray-400 md:flex"><Icon name="info" className="h-3.5 w-3.5" />Tools on the left: draw, label, measure, select an area</span>
         </div>
-        <MapView stations={st.data ?? []} incidents={inc.data ?? []} height="max(420px, calc(100dvh - 260px))" onIncident={(id) => router.push(`/incidents?id=${id}`)} onStation={(id) => router.push(`/stations?id=${id}`)} />
+        <MapView stations={activeStations} incidents={inc.data ?? []} height="max(420px, calc(100dvh - 260px))" onIncident={(id) => router.push(`/incidents?id=${id}`)} onStation={(id) => router.push(`/stations?id=${id}`)} />
       </div>
     </div>
   );

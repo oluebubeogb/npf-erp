@@ -21,7 +21,7 @@ import { Icon } from '../Icon';
 
 if (typeof window !== 'undefined') maplibregl.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
 
-export interface MapStation { id: string; name: string; officialCode: string; lat: number; lng: number; verified: boolean; aor?: unknown }
+export interface MapStation { id: string; name: string; officialCode: string; lat: number; lng: number; verified: boolean; active?: boolean; sourceRecordId?: string | null; sourceImportStatus?: string | null; aor?: unknown }
 export interface MapIncident { id: string; ref: string; lat: number | null; lng: number | null; priority: string; status: string; category: string }
 export interface MapProps {
   stations?: MapStation[]; incidents?: MapIncident[];
@@ -240,9 +240,11 @@ export function MapLibreMap(props: MapProps) {
         const st = s.stations.find((x) => x.id === hit.properties?.id);
         if (st) {
           if (s.onStation) s.onStation(st.id);
+          const sourceNote = st.sourceRecordId ? `<div style="margin-top:4px;font-size:11px;color:#646D80">Plateau source record ${esc(st.sourceRecordId)}</div>` : '';
+          const duplicateNote = st.sourceImportStatus === 'IMPORTED_ACTIVE_POSSIBLE_DUPLICATE' ? '<div style="margin-top:4px;font-size:11px;font-weight:600;color:#8A6100">Workbook flags a nearby possible duplicate</div>' : '';
           new maplibregl.Popup({ offset: 14 }).setLngLat([st.lng, st.lat]).setHTML(
             `<div style="min-width:180px"><div style="font-weight:600;color:${NAVY}">${esc(st.name)}</div><div style="font-size:12px;color:#646D80">${esc(st.officialCode)}</div>` +
-            `<div style="margin-top:6px;font-size:12px;font-weight:600;color:${st.verified ? GREEN : '#8A6100'}">${st.verified ? 'GPS verified' : 'GPS not verified'}</div></div>`).addTo(map);
+            `<div style="margin-top:6px;font-size:12px;font-weight:600;color:${st.verified ? GREEN : '#8A6100'}">${st.verified ? 'GPS verified' : 'GPS not verified'}</div>${sourceNote}${duplicateNote}</div>`).addTo(map);
         }
         return;
       }

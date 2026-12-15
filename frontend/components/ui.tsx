@@ -160,7 +160,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export interface OrgNode { id: string; type: string; name: string; code: string; parentId: string | null; path: string; depth: number }
+export interface OrgNode { id: string; type: string; name: string; code: string; parentId: string | null; path: string; depth: number; active?: boolean }
 export const TYPE_LABEL: Record<string, string> = {
   FORCE_HQ: 'Force HQ', ZONE: 'Zone', STATE_COMMAND: 'State Command', FCT_COMMAND: 'FCT Command', AREA_COMMAND: 'Area Command',
   DIVISION: 'Division', POST: 'Police post', UNIT: 'Unit', SPECIAL_FORMATION: 'Special formation',

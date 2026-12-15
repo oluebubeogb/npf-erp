@@ -66,6 +66,7 @@ function Inner() {
           <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${on ? 'bg-white text-royal' : 'bg-gray-100 text-gray-400'}`}><Icon name={ICON[n.type] ?? 'hierarchy'} className="h-4 w-4" /></span>
           <span className={`min-w-0 truncate text-sm font-medium ${on ? 'text-royal' : 'text-navy'}`}>{n.name}</span>
           <span className="chip-gray hidden sm:inline-flex">{TYPE_LABEL[n.type]}</span>
+          {n.active === false && <span className="chip-amber">Provisional grouping</span>}
           <span className="ml-auto ref-num hidden text-[11px] text-gray-400 md:inline">{n.code}</span>
           {children.length > 0 && <Drill href={`/hierarchy?under=${n.id}`} title={`View the ${children.length} unit${children.length === 1 ? '' : 's'} directly under ${n.name}`} className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">{children.length}</Drill>}
         </div>
