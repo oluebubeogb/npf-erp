@@ -21,7 +21,7 @@ import { Icon } from '../Icon';
 
 if (typeof window !== 'undefined') maplibregl.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
 
-export interface MapStation { id: string; name: string; officialCode: string; lat: number; lng: number; verified: boolean; active?: boolean; dutyPhone?: string | null; commandPhones?: string | null; commandContactLabel?: string | null; aor?: unknown }
+export interface MapStation { id: string; name: string; officialCode: string; lat: number; lng: number; verified: boolean; active?: boolean; dutyPhone?: string | null; operationsManagerName?: string | null; operationsManagerPhone?: string | null; commandPhones?: string | null; commandContactLabel?: string | null; aor?: unknown }
 export interface MapIncident { id: string; ref: string; lat: number | null; lng: number | null; priority: string; status: string; category: string }
 export interface MapProps {
   stations?: MapStation[]; incidents?: MapIncident[];
@@ -114,16 +114,7 @@ export function MapLibreMap(props: MapProps) {
       if (!styled && !fellBack && cfg.styleUrl) { fellBack = true; m.setStyle(rasterStyle(cfg.tileUrl)); }
       else if (process.env.NODE_ENV !== 'production') console.warn('[map]', e.error?.message);
     });
-    m.on('style.load', () => {
-      styled = true;
-      const install = () => { addLayers(m); setReady((r) => r + 1); };
-      if (m.hasImage('npf-elephant')) install();
-      else {
-        const elephant = new Image();
-        elephant.onload = () => { if (!m.hasImage('npf-elephant')) m.addImage('npf-elephant', elephant); install(); };
-        elephant.src = '/brand/elephant-marker.svg';
-      }
-    });
+    m.on('style.load', () => { styled = true; addLayers(m); setReady((r) => r + 1); });
     m.on('rotate', () => setBearing(m.getBearing()));
     setMap(m);
     const ro = new ResizeObserver(() => { m.resize(); setNarrow((wrap.current?.offsetWidth ?? 800) < 640); });
@@ -249,8 +240,8 @@ export function MapLibreMap(props: MapProps) {
         const st = s.stations.find((x) => x.id === hit.properties?.id);
         if (st) {
           if (s.onStation) s.onStation(st.id);
-          const phone = st.dutyPhone || st.commandPhones;
-          const contact = phone ? `<div style="margin-top:5px;font-size:12px;color:#646D80">${esc(phone)}</div>` : '';
+          const phone = st.operationsManagerPhone || st.dutyPhone || st.commandPhones || '--';
+          const contact = `<div style="margin-top:5px;font-size:12px;color:#646D80">Operations manager: ${esc(st.operationsManagerName?.trim() || '--')} · ${esc(phone)}</div>`;
           new maplibregl.Popup({ offset: 14 }).setLngLat([st.lng, st.lat]).setHTML(
             `<div style="min-width:180px"><div style="font-weight:600;color:${NAVY}">${esc(st.name)}</div><div style="font-size:12px;color:#646D80">${esc(st.officialCode)}</div>` +
             `<div style="margin-top:6px;font-size:12px;font-weight:600;color:${st.verified ? GREEN : '#8A6100'}">${st.verified ? 'GPS verified' : 'GPS not verified'}</div>${contact}</div>`).addTo(map);
@@ -441,7 +432,7 @@ function addLayers(m: MlMap) {
   L({ id: 'tk-measure-pt', type: 'circle', source: 'tk-measure', filter: ['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'label']]], paint: { 'circle-radius': 3.5, 'circle-color': NAVY, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
   L({ id: 'tk-measure-label', type: 'symbol', source: 'tk-measure', filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'label']], layout: { 'text-field': ['get', 'label'], 'text-size': 12.5, 'text-offset': [0, -1.3], 'text-font': FONT, 'text-allow-overlap': true }, paint: { 'text-color': NAVY, 'text-halo-color': '#fff', 'text-halo-width': 2.2 } });
   L({ id: 'tk-hits', type: 'circle', source: 'tk-hits', paint: { 'circle-radius': 15, 'circle-color': YELLOW, 'circle-opacity': 0.35, 'circle-stroke-color': '#D9D900', 'circle-stroke-width': 2 } });
-  L({ id: 'npf-stations', type: 'symbol', source: 'npf-stations', layout: { 'icon-image': 'npf-elephant', 'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.13, 13, 0.2], 'icon-anchor': 'center', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+  L({ id: 'npf-stations', type: 'circle', source: 'npf-stations', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 5, 13, 8.5], 'circle-color': ['case', ['==', ['get', 'verified'], 1], NAVY, SOFT], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
   L({ id: 'npf-stations-label', type: 'symbol', source: 'npf-stations', minzoom: 12, layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': FONT, 'text-offset': [0, 1.25], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': NAVY, 'text-halo-color': '#fff', 'text-halo-width': 1.8 } });
   L({ id: 'inc-halo', type: 'circle', source: 'npf-incidents', filter: ['==', ['get', 'hot'], 1], paint: { 'circle-radius': 16, 'circle-color': YELLOW, 'circle-opacity': 0.35 } });
   L({ id: 'npf-incidents', type: 'circle', source: 'npf-incidents', paint: {
