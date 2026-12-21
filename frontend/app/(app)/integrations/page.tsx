@@ -52,7 +52,7 @@ export default function IntegrationsPage() {
           <td data-label="Platform"><div className="font-medium text-navy">{c.name}</div><div className="text-xs text-gray-500">{c.clientCode}</div></td>
           <td data-label="Command scope">{c.scopeName}</td><td data-label="Last request">{c.lastUsedAt ? fmtTime(c.lastUsedAt) : 'Never'}</td>
           <td data-label="Status">{c.active ? <span className="chip-green">Active</span> : <span className="chip-gray">Disabled</span>}</td>
-          <td data-label="Actions"><div className="flex flex-wrap justify-end gap-2"><button className="btn-quiet btn-sm" onClick={() => void action(`/integrations/clients/${c.id}/rotate`, 'POST')}>Rotate secret</button><button className="btn-ghost btn-sm" onClick={() => void action(`/integrations/clients/${c.id}/active`, 'PUT', { active: !c.active }, c.active ? 'Integration disabled' : 'Integration enabled')}>{c.active ? 'Disable' : 'Enable'}</button></div></td>
+          <td data-label="Actions"><div className="flex flex-wrap justify-end gap-2"><button className="btn-ghost btn-sm" onClick={() => void action(`/integrations/clients/${c.id}/rotate`, 'POST')}>Rotate secret</button><button className="btn-ghost btn-sm" onClick={() => void action(`/integrations/clients/${c.id}/active`, 'PUT', { active: !c.active }, c.active ? 'Integration disabled' : 'Integration enabled')}>{c.active ? 'Disable' : 'Enable'}</button></div></td>
         </tr>)}</tbody></table></div>}
       </section>
     </div>
