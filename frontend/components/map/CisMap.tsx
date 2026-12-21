@@ -18,11 +18,13 @@ import {
   moveVertex, newId, perimeter, redo, toGeoJSON, undo, type History, type Measurement, type TFeature,
 } from '@/lib/map/mapTools';
 import { Icon } from '../Icon';
+import { MapMarkerStyleControl } from './MapMarkerStyleControl';
 
 if (typeof window !== 'undefined') maplibregl.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
 
 export interface MapStation { id: string; name: string; officialCode: string; lat: number; lng: number; verified: boolean; active?: boolean; dutyPhone?: string | null; operationsManagerName?: string | null; operationsManagerPhone?: string | null; commandPhones?: string | null; commandContactLabel?: string | null; aor?: unknown }
 export interface MapIncident { id: string; ref: string; lat: number | null; lng: number | null; priority: string; status: string; category: string }
+export type StationMarkerStyle = 'circle' | 'elephant' | 'building';
 export interface MapProps {
   stations?: MapStation[]; incidents?: MapIncident[];
   height?: number | string; className?: string;
@@ -36,6 +38,8 @@ export interface MapProps {
   onArea?: (ring: LngLat[]) => void;
   /** A polygon to show (and edit with the tools), e.g. the current AOR. */
   initialArea?: LngLat[] | null;
+  markerStyle?: StationMarkerStyle;
+  onMarkerStyleChange?: (style: StationMarkerStyle) => void;
 }
 
 type Tool = 'select' | 'line' | 'text' | 'measure' | 'area';
@@ -63,7 +67,7 @@ function rasterStyle(tileUrl: string): StyleSpecification {
 function aorFeatures(stations: MapStation[]): GeoJSON.FeatureCollection {
   return fc(stations.filter((s) => s.aor && typeof s.aor === 'object').map((s) => ({ type: 'Feature', geometry: s.aor as GeoJSON.Geometry, properties: { id: s.id, name: s.name } })));
 }
-const stationFeatures = (st: MapStation[]) => fc(st.map((s) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lng, s.lat] }, properties: { id: s.id, name: s.name, code: s.officialCode, verified: s.verified ? 1 : 0 } })));
+const stationFeatures = (st: MapStation[], markerStyle: StationMarkerStyle) => fc(st.map((s) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lng, s.lat] }, properties: { id: s.id, name: s.name, code: s.officialCode, verified: s.verified ? 1 : 0, markerStyle } })));
 const incidentFeatures = (inc: MapIncident[]) => fc(inc.filter((i) => i.lat != null && i.lng != null).map((i) => ({
   type: 'Feature', geometry: { type: 'Point', coordinates: [i.lng!, i.lat!] },
   properties: { id: i.id, ref: i.ref, priority: i.priority, status: i.status, category: i.category, done: ['RESOLVED', 'CLOSED'].includes(i.status) ? 1 : 0, hot: i.priority === 'P1' && !['RESOLVED', 'CLOSED', 'CANCELLED', 'DUPLICATE', 'FALSE_REPORT'].includes(i.status) ? 1 : 0 },
@@ -72,7 +76,7 @@ const incidentFeatures = (inc: MapIncident[]) => fc(inc.filter((i) => i.lat != n
 interface AreaResult { ring: LngLat[]; stations: MapStation[]; incidents: MapIncident[] }
 
 export function MapLibreMap(props: MapProps) {
-  const { stations = [], incidents = [], height = 420, className = '', pick, onPick, focus, onArea, initialArea } = props;
+  const { stations = [], incidents = [], height = 420, className = '', pick, onPick, focus, onArea, initialArea, markerStyle = 'circle' } = props;
   const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MlMap | null>(null);
@@ -114,7 +118,7 @@ export function MapLibreMap(props: MapProps) {
       if (!styled && !fellBack && cfg.styleUrl) { fellBack = true; m.setStyle(rasterStyle(cfg.tileUrl)); }
       else if (process.env.NODE_ENV !== 'production') console.warn('[map]', e.error?.message);
     });
-    m.on('style.load', () => { styled = true; addLayers(m); setReady((r) => r + 1); });
+    m.on('style.load', async () => { styled = true; await addStationMarkerImages(m); addLayers(m); setReady((r) => r + 1); });
     m.on('rotate', () => setBearing(m.getBearing()));
     setMap(m);
     const ro = new ResizeObserver(() => { m.resize(); setNarrow((wrap.current?.offsetWidth ?? 800) < 640); });
@@ -126,7 +130,7 @@ export function MapLibreMap(props: MapProps) {
 
   // ---- data ----
   const set = useCallback((id: string, data: GeoJSON.FeatureCollection) => { (map?.getSource(id) as GeoJSONSource | undefined)?.setData(data); }, [map]);
-  useEffect(() => { if (!ready) return; set('npf-aor', aorFeatures(stations)); set('npf-stations', stationFeatures(stations)); }, [ready, stations, set]);
+  useEffect(() => { if (!ready) return; set('npf-aor', aorFeatures(stations)); set('npf-stations', stationFeatures(stations, markerStyle)); }, [ready, stations, markerStyle, set]);
   useEffect(() => { if (!ready) return; set('npf-incidents', incidentFeatures(incidents)); }, [ready, incidents, set]);
   useEffect(() => { if (!ready) return; set('npf-pick', pick ? fc([{ type: 'Feature', geometry: { type: 'Point', coordinates: [pick.lng, pick.lat] }, properties: {} }]) : EMPTY); }, [ready, pick, set]);
   useEffect(() => {
@@ -223,7 +227,7 @@ export function MapLibreMap(props: MapProps) {
   // ---- pointer ----
   useEffect(() => {
     if (!map) return;
-    const interactive = ['npf-stations', 'npf-incidents'];
+    const interactive = ['npf-stations', 'npf-stations-icons', 'npf-incidents'];
     const drawn = ['tk-line', 'tk-fill', 'tk-text'];
     const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'npf-tip' });
     const layersAt = (e: MapMouseEvent, ids: string[]) => map.queryRenderedFeatures(e.point, { layers: ids.filter((l) => map.getLayer(l)) });
@@ -236,7 +240,7 @@ export function MapLibreMap(props: MapProps) {
       setSel(null);
       const hit = layersAt(e, interactive)[0];
       if (hit?.layer.id === 'npf-incidents') { s.onIncident?.(String(hit.properties?.id)); return; }
-      if (hit?.layer.id === 'npf-stations') {
+      if (hit && ['npf-stations', 'npf-stations-icons'].includes(hit.layer.id)) {
         const st = s.stations.find((x) => x.id === hit.properties?.id);
         if (st) {
           if (s.onStation) s.onStation(st.id);
@@ -334,6 +338,7 @@ export function MapLibreMap(props: MapProps) {
       {!map && <div className="absolute inset-0 grid place-items-center"><div className="skeleton h-full w-full rounded-none" /></div>}
 
       {/* right-side controls */}
+      <MapMarkerStyleControl value={markerStyle} onChange={props.onMarkerStyleChange} />
       <div className="absolute right-3 top-3 z-20 flex flex-col gap-2">
         <button className={btn} onClick={() => map?.easeTo({ bearing: 0, pitch: 0, duration: 400 })} data-tip="Face north" data-tip-side="left" aria-label="Compass: face north">
           <span style={{ transform: `rotate(${-bearing}deg)` }} className="transition-transform"><Icon name="compass" className="h-6 w-6 text-royal" /></span>
@@ -414,6 +419,26 @@ export default MapLibreMap;
 
 function esc(s: unknown) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!)); }
 
+async function addStationMarkerImages(m: MlMap) {
+  const colors = { verified: '#13174B', unverified: '#7E91FF' };
+  const icons: Array<[string, 'elephant' | 'building', string]> = [
+    ['station-elephant-v', 'elephant', colors.verified], ['station-elephant-u', 'elephant', colors.unverified],
+    ['station-building-v', 'building', colors.verified], ['station-building-u', 'building', colors.unverified],
+  ];
+  await Promise.all(icons.map(([name, kind, color]) => new Promise<void>((resolve) => {
+    if (m.hasImage(name)) { resolve(); return; }
+    const glyphColor = color;
+    const glyph = kind === 'elephant'
+      ? `<path d="M10 36c0-11 8-19 19-19h5c10 0 17 7 17 17v2l6 5v7h-9v-8h-4v14h-9V43H28v11h-9V40h-4c-1 6-4 9-10 9v-9c3 0 5-2 5-4z" fill="${glyphColor}"/><path d="M23 23c-5 1-8 5-8 10 0 5 3 8 7 8 5 0 8-4 8-9 0-4-2-7-7-9z" fill="${glyphColor}"/><circle cx="38" cy="27" r="2" fill="#fff"/>`
+      : `<path d="M10 51h44M16 49V27l16-11 16 11v22M27 49V35h10v14M22 29h2M42 29h2" fill="none" stroke="${glyphColor}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">${glyph}</svg>`;
+    const image = new Image();
+    image.onload = () => { if (!m.hasImage(name)) m.addImage(name, image, { pixelRatio: 2 }); resolve(); };
+    image.onerror = () => resolve();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  })));
+}
+
 function addLayers(m: MlMap) {
   const src = (id: string) => { if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: EMPTY }); };
   ['npf-aor', 'npf-stations', 'npf-incidents', 'npf-pick', 'npf-me', 'tk-features', 'tk-measure', 'tk-draft', 'tk-handles', 'tk-hits'].forEach(src);
@@ -432,8 +457,9 @@ function addLayers(m: MlMap) {
   L({ id: 'tk-measure-pt', type: 'circle', source: 'tk-measure', filter: ['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'label']]], paint: { 'circle-radius': 3.5, 'circle-color': NAVY, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
   L({ id: 'tk-measure-label', type: 'symbol', source: 'tk-measure', filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'label']], layout: { 'text-field': ['get', 'label'], 'text-size': 12.5, 'text-offset': [0, -1.3], 'text-font': FONT, 'text-allow-overlap': true }, paint: { 'text-color': NAVY, 'text-halo-color': '#fff', 'text-halo-width': 2.2 } });
   L({ id: 'tk-hits', type: 'circle', source: 'tk-hits', paint: { 'circle-radius': 15, 'circle-color': YELLOW, 'circle-opacity': 0.35, 'circle-stroke-color': '#D9D900', 'circle-stroke-width': 2 } });
-  L({ id: 'npf-stations', type: 'circle', source: 'npf-stations', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 5, 13, 8.5], 'circle-color': ['case', ['==', ['get', 'verified'], 1], NAVY, SOFT], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
-  L({ id: 'npf-stations-label', type: 'symbol', source: 'npf-stations', minzoom: 12, layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': FONT, 'text-offset': [0, 1.25], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': NAVY, 'text-halo-color': '#fff', 'text-halo-width': 1.8 } });
+  L({ id: 'npf-stations', type: 'circle', source: 'npf-stations', filter: ['==', ['get', 'markerStyle'], 'circle'], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 5, 13, 8.5], 'circle-color': ['case', ['==', ['get', 'verified'], 1], NAVY, SOFT], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+  L({ id: 'npf-stations-icons', type: 'symbol', source: 'npf-stations', filter: ['in', ['get', 'markerStyle'], ['literal', ['elephant', 'building']]], layout: { 'icon-image': ['case', ['==', ['get', 'markerStyle'], 'elephant'], ['case', ['==', ['get', 'verified'], 1], 'station-elephant-v', 'station-elephant-u'], ['case', ['==', ['get', 'verified'], 1], 'station-building-v', 'station-building-u']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.68, 13, 0.92], 'icon-allow-overlap': true, 'icon-ignore-placement': true }, paint: { 'icon-opacity': 1 } });
+  L({ id: 'npf-stations-label', type: 'symbol', source: 'npf-stations', minzoom: 12, layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': FONT, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': NAVY, 'text-halo-color': '#fff', 'text-halo-width': 1.8 } });
   L({ id: 'inc-halo', type: 'circle', source: 'npf-incidents', filter: ['==', ['get', 'hot'], 1], paint: { 'circle-radius': 16, 'circle-color': YELLOW, 'circle-opacity': 0.35 } });
   L({ id: 'npf-incidents', type: 'circle', source: 'npf-incidents', paint: {
     'circle-radius': ['case', ['==', ['get', 'priority'], 'P1'], 10, 7.5],
