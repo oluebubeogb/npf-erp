@@ -137,9 +137,8 @@ public class SeedRunner implements ApplicationRunner {
     platform.putSettingIfAbsent(PlatformService.MODE, "\"AUDITED\"");
     platform.putSettingIfAbsent(PlatformService.ZONE_MINUTES, String.valueOf(env.zoneSessionDefaultMinutes));
 
-    List<String> adminEmails = Optional.ofNullable(System.getenv("SUPER_ADMIN_EMAIL"))
-        .stream().flatMap(s -> Arrays.stream(s.split(","))).map(s -> s.trim().toLowerCase())
-        .filter(s -> !s.isEmpty()).distinct().toList();
+    List<String> adminEmails = csvSetting("SUPER_ADMIN_EMAIL").stream().map(s -> s.toLowerCase()).toList();
+    List<String> adminNames = csvSetting("SUPER_ADMIN_NAME");
     String password = System.getenv("SUPER_ADMIN_PASSWORD");
     if (!users.existsByRole("SUPER_ADMIN") && adminEmails.isEmpty()) {
       abort("no Super Admin exists and SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD are not set.");
@@ -147,11 +146,17 @@ public class SeedRunner implements ApplicationRunner {
     if (!adminEmails.isEmpty()) {
       if (password == null || password.isEmpty()) abort("SUPER_ADMIN_PASSWORD is required when SUPER_ADMIN_EMAIL is set.");
       if (password.length() < 12) abort("SUPER_ADMIN_PASSWORD must be at least 12 characters.");
-      for (String email : adminEmails) {
-        if (!email.matches("^[^\\s@,]+@[^\\s@,]+\\.[^\\s@,]+$")) abort("Invalid email in SUPER_ADMIN_EMAIL: " + email);
+      if (new HashSet<>(adminEmails).size() != adminEmails.size()) abort("SUPER_ADMIN_EMAIL contains a duplicate address.");
+      for (String email : adminEmails) if (!email.matches("^[^\\s@,]+@[^\\s@,]+\\.[^\\s@,]+$")) abort("Invalid email in SUPER_ADMIN_EMAIL: " + email);
+      if (!adminNames.isEmpty() && adminNames.size() != adminEmails.size()) {
+        abort("SUPER_ADMIN_NAME must contain the same number of comma-separated names as SUPER_ADMIN_EMAIL.");
+      }
+      for (int i = 0; i < adminEmails.size(); i++) {
+        String email = adminEmails.get(i);
         if (users.findByEmail(email).isPresent()) { log.info("Configured Super Admin exists - not modified: {}", email); continue; }
         AppUser u = new AppUser();
-        u.id = UUID.randomUUID(); u.email = email; u.fullName = adminName(email, adminEmails.size()); u.role = "SUPER_ADMIN"; u.scopeNodeId = fhq.id; u.passwordHash = encoder.encode(password);
+        String name = adminNames.isEmpty() ? null : adminNames.get(i);
+        u.id = UUID.randomUUID(); u.email = email; u.fullName = adminName(email, adminEmails.size(), name); u.role = "SUPER_ADMIN"; u.scopeNodeId = fhq.id; u.passwordHash = encoder.encode(password);
         users.save(u);
         audit.record(new AuditService.Entry("seed.super_admin_created").target("User", u.id).data("email", email));
         log.info("Super Admin created: {} (two-step login enrolment on first sign-in)", email);
@@ -210,8 +215,17 @@ public class SeedRunner implements ApplicationRunner {
     pilotIncidents.seed(Env.opt("SEED_EMAIL_DOMAIN", "beuden.com.ng"));
   }
 
-  private String adminName(String email, int configuredCount) {
-    if (configuredCount == 1) return Env.opt("SUPER_ADMIN_NAME", "Force Headquarters Super Admin");
+  private List<String> csvSetting(String key) {
+    String raw = System.getenv(key);
+    if (raw == null || raw.isBlank()) return List.of();
+    List<String> values = Arrays.stream(raw.split(",", -1)).map(String::trim).toList();
+    if (values.stream().anyMatch(String::isEmpty)) abort(key + " contains an empty comma-separated value.");
+    return values;
+  }
+
+  private String adminName(String email, int configuredCount, String configuredName) {
+    if (configuredName != null && !configuredName.isBlank()) return configuredName.trim();
+    if (configuredCount == 1) return "Force Headquarters Super Admin";
     String local = email.substring(0, email.indexOf('@')).replaceAll("[._-]+", " ").trim();
     String name = Arrays.stream(local.split("\\s+")).filter(s -> !s.isBlank())
         .map(s -> Character.toUpperCase(s.charAt(0)) + s.substring(1)).collect(java.util.stream.Collectors.joining(" "));
