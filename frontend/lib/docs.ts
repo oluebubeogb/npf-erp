@@ -108,6 +108,18 @@ export const DOCS: DocSection[] = [
     ],
   },
   {
+    id: 'partner-integrations', title: 'Super Admin: partner incident integrations', icon: 'shield', summary: 'Register an external platform and let it submit incidents securely.', keywords: 'partner api integrations external platform incidents bearer token scope idempotency rotate credential', roles: ['SUPER_ADMIN'],
+    blocks: [
+      { heading: 'Create and protect a credential', steps: ['Open Partner integrations and register the platform with a name, unique client code and the command scope where its incidents should appear.', 'Copy the credential when it is shown. It is displayed only once; store it in the other platform’s server-side secret manager, never in browser code or source control.', 'Use Rotate secret if it is lost or exposed. The old secret stops working immediately. Disable an integration to block further submissions without deleting its incident history.'] },
+      { heading: 'Endpoint', text: 'POST /integrations/v1/incidents (same NPF API origin). Send Authorization: Bearer <token> and Content-Type: application/json over HTTPS. The existing global API rate limit applies.' },
+      { heading: 'Request body', text: 'Required fields: externalIncidentId (stable ID from the sending platform, up to 120 characters), category (SECURITY, CRASH, MEDICAL, FIRE, MISSING_PERSON or OTHER), severity (LOW, MEDIUM, HIGH or CRITICAL), and description (3–2000 characters). For location, send latitude and longitude together, or send address; optional locationEstimated is a boolean. Do not send passenger identity, payment, trip manifest or other personal data unless it is necessary to respond to the incident.' },
+      { heading: 'Example', text: 'curl -X POST https://<npf-api-host>/integrations/v1/incidents -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d \'{"externalIncidentId":"sc-incident-123","category":"SECURITY","severity":"HIGH","description":"Passenger reported a security threat","latitude":9.0765,"longitude":7.3986,"locationEstimated":false}\'' },
+      { heading: 'Priority and duplicate handling', text: 'NPF maps CRITICAL→P1, HIGH→P2, MEDIUM→P3 and LOW→P4. Accepted incidents enter the normal NPF queue as RECEIVED and still need police triage and dispatch. The command scope is fixed in the credential and cannot be chosen in a request. Repeating the same externalIncidentId with identical incident fields safely returns the original NPF reference with duplicate=true; using that ID with changed incident data returns HTTP 409. Keep the external ID stable when retrying.' },
+      { heading: 'Responses', text: 'HTTP 201 means a new incident was accepted; HTTP 200 means an identical retry was already accepted. Both return accepted, duplicate, incidentId, reference and status. HTTP 400 indicates invalid fields/location, HTTP 401 an invalid or disabled credential, HTTP 409 a reused external ID with changed data, and HTTP 429 rate limiting. Retry network failures and 5xx responses with backoff; do not generate a new externalIncidentId for a retry.' },
+      { text: 'Review the integration’s activity and status on Partner integrations. Credential lifecycle actions are recorded in the audit log.', link: { href: '/integrations', label: 'Open Partner integrations' } },
+    ],
+  },
+  {
     id: 'audit', title: 'Audit log and verification', icon: 'audit', summary: 'An append-only record of who did what.', keywords: 'audit log verify chain tamper flagged history', roles: ['SUPER_ADMIN', 'AUDITOR', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO'],
     blocks: [
       { text: 'Every sign-in, routing, escalation and change is recorded. Entries cannot be edited or deleted.' },
