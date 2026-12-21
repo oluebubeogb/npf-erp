@@ -21,8 +21,8 @@ import static ng.npf.erp.service.Notifier.map;
 /**
  * Idempotent seed, run by the API on every start.
  * - Pilot hierarchy (FCT and Lagos), stations with GPS and areas of responsibility, and default escalation rules if missing.
- * - First SUPER_ADMIN from SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD (never hardcoded). If no Super Admin exists and
- *   those are not set, start-up aborts. Existing accounts are never modified.
+ * - SUPER_ADMIN accounts from comma-separated SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD (never hardcoded).
+ *   Missing configured accounts are created; existing accounts are never modified.
  * - Pilot accounts and officers only when SEED_PILOT_DATA=true, with SEED_USER_PASSWORD (never hardcoded).
  */
 @Component
@@ -119,11 +119,11 @@ public class SeedRunner implements ApplicationRunner {
 
     OrgNode areaF = node("LAG-AREAF-AC", "AREA_COMMAND", "Area F Command, Ikeja", lag);
     OrgNode areaA = node("LAG-AREAA-AC", "AREA_COMMAND", "Area A Command, Lagos Island", lag);
-    OrgNode ikeja = station("LAG-IKEJA-DIV", "DIVISION", "Ikeja Division", areaF, 6.6018, 3.3515, new double[]{6.590, 3.335, 6.612, 3.362}, "Obafemi Awolowo Way, Ikeja, Lagos", "+234 803 200 0201");
-    station("LAG-ALAUSA-DIV", "DIVISION", "Alausa Division", areaF, 6.6160, 3.3590, new double[]{6.612, 3.350, 6.625, 3.370}, "Alausa Secretariat Road, Ikeja, Lagos", "+234 803 200 0202");
-    station("LAG-OREGUN-DIV", "DIVISION", "Oregun Division", areaF, 6.6090, 3.3720, new double[]{6.600, 3.364, 6.618, 3.382}, "Kudirat Abiola Way, Oregun, Lagos", "+234 803 200 0203");
-    station("LAG-LIONBLD-DIV", "DIVISION", "Lion Building Division", areaA, 6.4520, 3.3960, new double[]{6.444, 3.388, 6.459, 3.404}, "Obalende Road, Lagos Island", "+234 803 200 0204");
-    station("LAG-EBUTEERO-DIV", "DIVISION", "Ebute Ero Division", areaA, 6.4600, 3.3850, new double[]{6.455, 3.378, 6.466, 3.392}, "Ebute Ero Market Road, Lagos Island", "+234 803 200 0205");
+    OrgNode ikeja = station("LAG-IKEJA-DIV", "DIVISION", "Ikeja Division", areaF, 6.6018, 3.3515, new double[]{6.590, 3.335, 6.612, 3.362}, "Obafemi Awolowo Way, Ikeja, Lagos", null);
+    station("LAG-ALAUSA-DIV", "DIVISION", "Alausa Division", areaF, 6.6160, 3.3590, new double[]{6.612, 3.350, 6.625, 3.370}, "Alausa Secretariat Road, Ikeja, Lagos", null);
+    station("LAG-OREGUN-DIV", "DIVISION", "Oregun Division", areaF, 6.6090, 3.3720, new double[]{6.600, 3.364, 6.618, 3.382}, "Kudirat Abiola Way, Oregun, Lagos", null);
+    station("LAG-LIONBLD-DIV", "DIVISION", "Lion Building Division", areaA, 6.4520, 3.3960, new double[]{6.444, 3.388, 6.459, 3.404}, "Obalende Road, Lagos Island", null);
+    station("LAG-EBUTEERO-DIV", "DIVISION", "Ebute Ero Division", areaA, 6.4600, 3.3850, new double[]{6.455, 3.378, 6.466, 3.392}, "Ebute Ero Market Road, Lagos Island", null);
     OrgNode ikejaUnit = node("LAG-IKEJA-RRS", "UNIT", "Ikeja Rapid Response Unit", ikeja);
     node("PMF", "SPECIAL_FORMATION", "Police Mobile Force", fhq);
 
@@ -137,16 +137,25 @@ public class SeedRunner implements ApplicationRunner {
     platform.putSettingIfAbsent(PlatformService.MODE, "\"AUDITED\"");
     platform.putSettingIfAbsent(PlatformService.ZONE_MINUTES, String.valueOf(env.zoneSessionDefaultMinutes));
 
-    String email = Optional.ofNullable(System.getenv("SUPER_ADMIN_EMAIL")).map(s -> s.trim().toLowerCase()).filter(s -> !s.isEmpty()).orElse(null);
+    List<String> adminEmails = Optional.ofNullable(System.getenv("SUPER_ADMIN_EMAIL"))
+        .stream().flatMap(s -> Arrays.stream(s.split(","))).map(s -> s.trim().toLowerCase())
+        .filter(s -> !s.isEmpty()).distinct().toList();
     String password = System.getenv("SUPER_ADMIN_PASSWORD");
-    if (!users.existsByRole("SUPER_ADMIN")) {
-      if (email == null || password == null || password.isEmpty()) abort("no Super Admin exists and SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD are not set.");
+    if (!users.existsByRole("SUPER_ADMIN") && adminEmails.isEmpty()) {
+      abort("no Super Admin exists and SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD are not set.");
+    }
+    if (!adminEmails.isEmpty()) {
+      if (password == null || password.isEmpty()) abort("SUPER_ADMIN_PASSWORD is required when SUPER_ADMIN_EMAIL is set.");
       if (password.length() < 12) abort("SUPER_ADMIN_PASSWORD must be at least 12 characters.");
-      AppUser u = new AppUser();
-      u.id = UUID.randomUUID(); u.email = email; u.fullName = Env.opt("SUPER_ADMIN_NAME", "Force Headquarters Super Admin"); u.role = "SUPER_ADMIN"; u.scopeNodeId = fhq.id; u.passwordHash = encoder.encode(password);
-      users.save(u);
-      audit.record(new AuditService.Entry("seed.super_admin_created").target("User", u.id).data("email", email));
-      log.info("Super Admin created: {} (two-step login enrolment on first sign-in)", email);
+      for (String email : adminEmails) {
+        if (!email.matches("^[^\\s@,]+@[^\\s@,]+\\.[^\\s@,]+$")) abort("Invalid email in SUPER_ADMIN_EMAIL: " + email);
+        if (users.findByEmail(email).isPresent()) { log.info("Configured Super Admin exists - not modified: {}", email); continue; }
+        AppUser u = new AppUser();
+        u.id = UUID.randomUUID(); u.email = email; u.fullName = adminName(email, adminEmails.size()); u.role = "SUPER_ADMIN"; u.scopeNodeId = fhq.id; u.passwordHash = encoder.encode(password);
+        users.save(u);
+        audit.record(new AuditService.Entry("seed.super_admin_created").target("User", u.id).data("email", email));
+        log.info("Super Admin created: {} (two-step login enrolment on first sign-in)", email);
+      }
     } else log.info("Super Admin exists - not modified");
 
     if (!"true".equalsIgnoreCase(Env.opt("SEED_PILOT_DATA", "false"))) return;
@@ -199,6 +208,14 @@ public class SeedRunner implements ApplicationRunner {
     }
     log.info("Pilot accounts ready (password from SEED_USER_PASSWORD). Set SEED_PILOT_DATA=false once real accounts exist.");
     pilotIncidents.seed(Env.opt("SEED_EMAIL_DOMAIN", "beuden.com.ng"));
+  }
+
+  private String adminName(String email, int configuredCount) {
+    if (configuredCount == 1) return Env.opt("SUPER_ADMIN_NAME", "Force Headquarters Super Admin");
+    String local = email.substring(0, email.indexOf('@')).replaceAll("[._-]+", " ").trim();
+    String name = Arrays.stream(local.split("\\s+")).filter(s -> !s.isBlank())
+        .map(s -> Character.toUpperCase(s.charAt(0)) + s.substring(1)).collect(java.util.stream.Collectors.joining(" "));
+    return name.isBlank() ? "Force Headquarters Super Admin" : name;
   }
 
   /** Populate the full supplied Plateau directory. Pins stay visibly unverified until field-checked. */

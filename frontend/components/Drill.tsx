@@ -7,9 +7,9 @@ import { Icon } from './Icon';
  * A number that opens the records behind it. Hover underlines and tints; keyboard focus shows a ring.
  * `title` describes where it goes, e.g. "View open P1 incidents".
  */
-export function Drill({ href, children, title, className = '' }: { href: string; children: React.ReactNode; title: string; className?: string }) {
+export function Drill({ href, children, title, className = '', onClick }: { href: string; children: React.ReactNode; title: string; className?: string; onClick?: React.MouseEventHandler<HTMLAnchorElement> }) {
   return (
-    <Link href={href} title={title} aria-label={title}
+    <Link href={href} title={title} aria-label={title} onClick={onClick}
       className={`drill inline-flex items-baseline gap-1 rounded-md tabular-nums underline-offset-4 transition hover:text-royal hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal focus-visible:ring-offset-2 ${className}`}>
       {children}
     </Link>

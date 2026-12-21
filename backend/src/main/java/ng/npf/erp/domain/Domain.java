@@ -35,6 +35,8 @@ public final class Domain {
     public String path;
     public int depth;
     public boolean active = true;
+    @Column(name = "operations_manager_name") public String operationsManagerName;
+    @Column(name = "operations_manager_phone") public String operationsManagerPhone;
     @Column(name = "created_at") public Instant createdAt = Instant.now();
     @Column(name = "updated_at") public Instant updatedAt = Instant.now();
   }

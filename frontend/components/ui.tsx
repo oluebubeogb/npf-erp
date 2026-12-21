@@ -112,7 +112,7 @@ export function useApi<T>(path: string | null) {
 }
 
 /** Centered dialog on desktop, bottom sheet on phones. Escape closes. */
-export function Modal({ title, subtitle, onClose, children, wide }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+export function Modal({ title, subtitle, onClose, children, wide, centered = false }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; wide?: boolean; centered?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', k);
@@ -120,8 +120,8 @@ export function Modal({ title, subtitle, onClose, children, wide }: { title: str
     return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev; };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-navy-900/40 backdrop-blur-[2px] animate-fade-in sm:items-start sm:overflow-y-auto sm:p-6" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
-      <div className={`thin-scroll max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-pop animate-slide-up sm:mt-10 sm:max-h-none sm:rounded-2xl sm:p-6 sm:animate-scale-in ${wide ? 'sm:max-w-5xl' : 'sm:max-w-lg'}`} onClick={(e) => e.stopPropagation()}>
+    <div className={`fixed inset-0 z-[1000] flex items-end justify-center bg-navy-900/40 backdrop-blur-[2px] animate-fade-in ${centered ? 'sm:items-center' : 'sm:items-start sm:overflow-y-auto'} sm:p-6`} onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`thin-scroll max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-pop animate-slide-up sm:max-h-none sm:rounded-2xl sm:p-6 sm:animate-scale-in ${centered ? '' : 'sm:mt-10'} ${wide ? 'sm:max-w-5xl' : 'sm:max-w-lg'}`} onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-200 sm:hidden" />
         <div className="mb-5 flex items-start gap-3">
           <div className="min-w-0 flex-1"><h2 className="text-lg font-semibold text-navy">{title}</h2>{subtitle && <p className="text-sm text-gray-500">{subtitle}</p>}</div>
@@ -160,7 +160,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export interface OrgNode { id: string; type: string; name: string; code: string; parentId: string | null; path: string; depth: number; active?: boolean }
+export interface OrgNode { id: string; type: string; name: string; code: string; parentId: string | null; path: string; depth: number; active?: boolean; operationsManagerName?: string | null; operationsManagerPhone?: string | null }
 export const TYPE_LABEL: Record<string, string> = {
   FORCE_HQ: 'Force HQ', ZONE: 'Zone', STATE_COMMAND: 'State Command', FCT_COMMAND: 'FCT Command', AREA_COMMAND: 'Area Command',
   DIVISION: 'Division', POST: 'Police post', UNIT: 'Unit', SPECIAL_FORMATION: 'Special formation',

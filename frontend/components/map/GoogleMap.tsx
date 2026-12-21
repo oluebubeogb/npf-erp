@@ -73,12 +73,16 @@ export default function GoogleMap({ props, config }: { props: MapProps; config: 
     const g = window.google.maps;
     markers.current.forEach((m) => m.setMap(null)); markers.current = [];
     const bounds = new g.LatLngBounds(); let count = 0;
-    const add = (position: { lat: number; lng: number }, title: string, color: string, onClick?: () => void) => {
-      const marker = new g.Marker({ map, position, title, label: { text: title.slice(0, 1), color: '#fff' }, icon: { path: g.SymbolPath.CIRCLE, scale: 8, fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } });
+    const add = (position: { lat: number; lng: number }, title: string, color: string, onClick?: () => void, elephant = false) => {
+      const marker = new g.Marker({ map, position, title,
+        ...(elephant ? { icon: { url: '/brand/elephant-marker.svg', scaledSize: new g.Size(42, 21), anchor: new g.Point(21, 10) } } : { label: { text: title.slice(0, 1), color: '#fff' }, icon: { path: g.SymbolPath.CIRCLE, scale: 8, fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } }) });
       if (onClick) marker.addListener('click', onClick);
       markers.current.push(marker); bounds.extend(position); count++;
     };
-    props.stations?.forEach((s) => add({ lat: s.lat, lng: s.lng }, `${s.name}${s.verified ? '' : ' · GPS unverified'}`, s.verified ? '#008042' : '#7E91FF', () => props.onStation?.(s.id)));
+    props.stations?.forEach((s) => {
+      const contact = s.dutyPhone ? ` · ${s.dutyPhone}` : s.commandPhones ? ` · ${s.commandPhones}` : '';
+      add({ lat: s.lat, lng: s.lng }, `${s.name}${contact}${s.verified ? '' : ' · GPS unverified'}`, s.verified ? '#008042' : '#7E91FF', () => props.onStation?.(s.id), true);
+    });
     props.incidents?.filter((i) => i.lat != null && i.lng != null).forEach((i) => add({ lat: i.lat!, lng: i.lng! }, `${i.ref} · ${i.priority}`, i.priority === 'P1' ? '#13174B' : '#0E0E80', () => props.onIncident?.(i.id)));
     if (props.pick) add(props.pick, 'Selected location', '#FEA500');
     if (!props.focus && count) map.fitBounds(bounds, 48);

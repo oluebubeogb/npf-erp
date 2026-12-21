@@ -14,9 +14,9 @@ import static ng.npf.erp.service.Notifier.map;
 
 @Service
 public class StationsService {
-  private final JdbcTemplate jdbc; private final StationRepo stations; private final AuditService audit; private final ScopeService scope; private final HierarchyService hierarchy;
-  public StationsService(JdbcTemplate jdbc, StationRepo stations, AuditService audit, ScopeService scope, HierarchyService hierarchy) {
-    this.jdbc = jdbc; this.stations = stations; this.audit = audit; this.scope = scope; this.hierarchy = hierarchy;
+  private final JdbcTemplate jdbc; private final StationRepo stations; private final OrgNodeRepo nodes; private final AuditService audit; private final ScopeService scope; private final HierarchyService hierarchy;
+  public StationsService(JdbcTemplate jdbc, StationRepo stations, OrgNodeRepo nodes, AuditService audit, ScopeService scope, HierarchyService hierarchy) {
+    this.jdbc = jdbc; this.stations = stations; this.nodes = nodes; this.audit = audit; this.scope = scope; this.hierarchy = hierarchy;
   }
 
   /** Rough national bounding box: rejects obviously wrong coordinates (swapped lat/lng etc.). */
@@ -30,11 +30,15 @@ public class StationsService {
       "COALESCE(s.source_record_id, s.fct_source_record_id) AS \"sourceRecordId\", " +
       "COALESCE(pr.import_status, fr.import_status) AS \"sourceImportStatus\", " +
       "CASE WHEN s.fct_source_record_id IS NOT NULL THEN 'FCT public facilities' WHEN s.source_record_id IS NOT NULL THEN 'Plateau directory' ELSE NULL END AS \"sourceDataset\", " +
-      "s.name, s.lat, s.lng, s.address, s.duty_phone AS \"dutyPhone\", " +
+      "s.name, s.lat, s.lng, s.address, s.duty_phone AS \"dutyPhone\", n.operations_manager_name AS \"operationsManagerName\", n.operations_manager_phone AS \"operationsManagerPhone\", " +
+      "ec.phones AS \"commandPhones\", ec.label AS \"commandContactLabel\", " +
       "s.verified, s.active, n.path, n.type AS \"nodeType\", ST_AsGeoJSON(s.aor) AS aor " +
       "FROM station s JOIN org_node n ON n.id = s.org_node_id " +
       "LEFT JOIN plateau_facility_review pr ON pr.source_record_id = s.source_record_id " +
-      "LEFT JOIN fct_facility_source fr ON fr.source_record_id = s.fct_source_record_id ";
+      "LEFT JOIN fct_facility_source fr ON fr.source_record_id = s.fct_source_record_id " +
+      "LEFT JOIN LATERAL (SELECT string_agg(c.phone, ', ' ORDER BY c.id) AS phones, min(c.label) AS label " +
+      "FROM org_node_public_contact c JOIN org_node cn ON cn.id = c.org_node_id " +
+      "WHERE n.path LIKE '%' || cn.id::text || '/%') ec ON true ";
 
   private List<Map<String, Object>> rows(String sql, Object... args) {
     List<Map<String, Object>> out = jdbc.queryForList(sql, args);
@@ -69,10 +73,11 @@ public class StationsService {
     }
   }
 
-  public Map<String, Object> create(AuthUser u, UUID parentId, String type, String name, String code, double lat, double lng, String address, String dutyPhone, Map<String, Object> aor) {
+  public Map<String, Object> create(AuthUser u, UUID parentId, String type, String name, String code, double lat, double lng, String address, String dutyPhone,
+                                    String managerName, String managerPhone, Map<String, Object> aor) {
     checkCoords(lat, lng);
     if (aor != null) checkGeoJson(aor);
-    OrgNode node = hierarchy.create(u, parentId, type, name, code);
+    OrgNode node = hierarchy.create(u, parentId, type, name, code, managerName, managerPhone);
     Station s = new Station();
     s.id = UUID.randomUUID(); s.orgNodeId = node.id; s.officialCode = node.code; s.name = node.name; s.lat = lat; s.lng = lng; s.address = address; s.dutyPhone = dutyPhone;
     stations.saveAndFlush(s);
@@ -81,23 +86,34 @@ public class StationsService {
     return get(u, s.id);
   }
 
-  public Map<String, Object> update(AuthUser u, UUID id, Double lat, Double lng, String address, String dutyPhone, Boolean active) {
+  public Map<String, Object> update(AuthUser u, UUID id, Double lat, Double lng, String address, String dutyPhone, String name, String officialCode,
+                                    String managerName, String managerPhone, Boolean active) {
     Map<String, Object> before = get(u, id);
     Station s = stations.findById(id).orElseThrow();
+    OrgNode node = nodes.findById(s.orgNodeId).orElseThrow(() -> ApiException.notFound("Station hierarchy entry not found"));
     boolean moved = (lat != null && lat != s.lat) || (lng != null && lng != s.lng);
     if (moved) checkCoords(lat != null ? lat : s.lat, lng != null ? lng : s.lng);
     Map<String, Object> after = new LinkedHashMap<>();
     if (lat != null) { s.lat = lat; after.put("lat", lat); }
     if (lng != null) { s.lng = lng; after.put("lng", lng); }
     if (address != null) { s.address = address; after.put("address", address); }
-    if (dutyPhone != null) { s.dutyPhone = dutyPhone; after.put("dutyPhone", dutyPhone); }
+    if (dutyPhone != null) { s.dutyPhone = dutyPhone.isBlank() ? null : dutyPhone.trim(); after.put("dutyPhone", s.dutyPhone); }
+    if (name != null) { node.name = name.trim(); s.name = node.name; after.put("name", node.name); }
+    if (officialCode != null) {
+      String c = officialCode.trim().toUpperCase();
+      nodes.findByCode(c).filter(existing -> !existing.id.equals(node.id)).ifPresent(existing -> { throw ApiException.conflict("Code already used"); });
+      node.code = c; s.officialCode = c; after.put("officialCode", c);
+    }
+    if (managerName != null) { node.operationsManagerName = managerName.isBlank() ? null : managerName.trim(); after.put("operationsManagerName", node.operationsManagerName); }
+    if (managerPhone != null) { node.operationsManagerPhone = managerPhone.isBlank() ? null : managerPhone.trim(); after.put("operationsManagerPhone", node.operationsManagerPhone); }
     if (active != null) { s.active = active; after.put("active", active); }
     // moving a station voids its verification until re-checked
     if (moved) { s.verified = false; s.verifiedAt = null; s.verifiedById = null; }
+    node.updatedAt = Instant.now(); nodes.save(node);
     s.updatedAt = Instant.now();
     stations.saveAndFlush(s);
     audit.record(new AuditService.Entry("station.updated").actor(u).target("Station", id).scope((String) before.get("path"))
-        .data("before", map("lat", before.get("lat"), "lng", before.get("lng"), "address", before.get("address"), "dutyPhone", before.get("dutyPhone"), "active", before.get("active")), "after", after));
+        .data("before", map("name", before.get("name"), "officialCode", before.get("officialCode"), "lat", before.get("lat"), "lng", before.get("lng"), "address", before.get("address"), "dutyPhone", before.get("dutyPhone"), "operationsManagerName", before.get("operationsManagerName"), "active", before.get("active")), "after", after));
     return get(u, id);
   }
 
