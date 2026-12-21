@@ -80,7 +80,7 @@ public class PartnerIntakeService {
     String scopePath = String.valueOf(match.get("path"));
     AuthUser partner = new AuthUser(clientId, String.valueOf(match.get("code")) + "@integration.npf", String.valueOf(match.get("name")), "PARTNER_API", scopeNodeId, scopePath, null, "partner-api", null);
     Map<String,Object> created = incidents.create(partner, category, priority, description, lat, lng, locationEstimated, address, "PARTNER_API");
-    UUID incidentId = (UUID) created.get("id");
+    UUID incidentId = UUID.fromString(String.valueOf(created.get("id")));
     jdbc.update("INSERT INTO partner_incident(client_id,external_id,payload_hash,incident_id) VALUES (?,?,?,?)", clientId, externalId, payloadHash, incidentId);
     return Map.of("accepted", true, "duplicate", false, "incidentId", incidentId.toString(), "reference", created.get("ref"), "status", created.get("status"));
   }
