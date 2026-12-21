@@ -203,11 +203,11 @@ public class SeedRunner implements ApplicationRunner {
 
   /** Populate the full supplied Plateau directory. Pins stay visibly unverified until field-checked. */
   private void seedPlateauFacilities(OrgNode metro, OrgNode bukuru, OrgNode langtang, OrgNode pankshin) {
-    OrgNode metroPending = node("PLT-METRO-PENDING-DIV", "DIVISION", "Provisional grouping — division not stated in source", metro);
-    OrgNode bukuruPending = node("PLT-BUKURU-PENDING-DIV", "DIVISION", "Provisional grouping — division not stated in source", bukuru);
+    OrgNode metroPending = node("PLT-METRO-PENDING-DIV", "DIVISION", "Other Divisions", metro);
+    OrgNode bukuruPending = node("PLT-BUKURU-PENDING-DIV", "DIVISION", "Other Divisions", bukuru);
     metroPending.active = false; nodes.save(metroPending);
     bukuruPending.active = false; nodes.save(bukuruPending);
-    OrgNode marit = node("PLT-MARIT-DIV", "DIVISION", "D Division Marit (public directory listing; confirm)", bukuru);
+    OrgNode marit = node("PLT-MARIT-DIV", "DIVISION", "D Division Marit", bukuru);
 
     Map<String, OrgNode> areas = Map.of("PLT-METRO-AC", metro, "PLT-BUKURU-AC", bukuru,
         "PLT-LANGTANG-AC", langtang, "PLT-PANKSHIN-AC", pankshin);
@@ -265,9 +265,9 @@ public class SeedRunner implements ApplicationRunner {
   private Map<String, OrgNode> seedFctHierarchy(OrgNode fct) {
     Map<String, OrgNode> areas = new LinkedHashMap<>();
     for (String[] a : new String[][] {
-        {"AMAC", "AMAC (provisional Area Command grouping)"}, {"BWARI", "Bwari (provisional Area Command grouping)"},
-        {"GWAGWALADA", "Gwagwalada (provisional Area Command grouping)"}, {"KUJE", "Kuje (provisional Area Command grouping)"},
-        {"KWALI", "Kwali (provisional Area Command grouping)"}, {"ABAJI", "Abaji (provisional Area Command grouping)"}
+        {"AMAC", "AMAC grouping"}, {"BWARI", "Bwari grouping"},
+        {"GWAGWALADA", "Gwagwalada grouping"}, {"KUJE", "Kuje grouping"},
+        {"KWALI", "Kwali grouping"}, {"ABAJI", "Abaji grouping"}
     }) {
       OrgNode area = node("FCT-" + a[0] + "-PROVISIONAL-AC", "AREA_COMMAND", a[1], fct);
       if (area.active) { area.active = false; nodes.save(area); }
@@ -276,7 +276,7 @@ public class SeedRunner implements ApplicationRunner {
 
     Map<String, OrgNode> divisions = new LinkedHashMap<>();
     for (String[] d : new String[][] {
-        {"MPAPE", "Mpape Divisional HQ site (opening unconfirmed)", "BWARI"}, {"GARKI", "Garki Division", "AMAC"}, {"BWARI", "Bwari Division", "BWARI"},
+        {"MPAPE", "Mpape Division", "BWARI"}, {"GARKI", "Garki Division", "AMAC"}, {"BWARI", "Bwari Division", "BWARI"},
         {"DUTSE", "Dutse Division", "BWARI"}, {"ZUBA", "Zuba Division", "GWAGWALADA"}, {"KARSHI", "Karshi Division", "AMAC"},
         {"JIKWOYI", "Jikwoyi Division", "AMAC"}, {"MAITAMA", "Maitama Division", "AMAC"}, {"LUGBE", "Lugbe Division", "AMAC"},
         {"AIRPORT", "Airport Division", "AMAC"}, {"DURUMI", "Durumi Division", "AMAC"}, {"KARMO", "Karmo Division", "AMAC"},
@@ -285,7 +285,7 @@ public class SeedRunner implements ApplicationRunner {
         {"CPS", "Central Police Station (CPS)", "AMAC"}, {"NYANYA", "Nyanya Division", "AMAC"}, {"WUSE", "Wuse Division", "AMAC"},
         {"IDDO", "Iddo Division", "AMAC"}, {"MABUSHI", "Mabushi Division", "AMAC"}, {"GWAGWALADA", "Gwagwalada Division", "GWAGWALADA"},
         {"LIFE-CAMP", "Life Camp Division", "AMAC"}, {"KWALI", "Kwali Division", "KWALI"}, {"ASOKORO", "Asokoro Division", "AMAC"},
-        {"SARS", "FCT SARS (historical audit listing; confirm current formation)", "AMAC"}
+        {"SARS", "FCT SARS", "AMAC"}
     }) {
       String code = "FCT-DIV-" + d[0];
       OrgNode division = node(code, "DIVISION", d[1], areas.get(d[2]));
@@ -293,20 +293,20 @@ public class SeedRunner implements ApplicationRunner {
       divisions.put(code, division);
     }
     for (String[] extra : new String[][] {
-        {"FCT-DIV-GARKI-1", "Garki 1 Division (public map listing)", "AMAC"},
-        {"FCT-DIV-GAMES-VILLAGE", "Games Village Police Station, Kaura (public map listing)", "AMAC"},
-        {"FCT-DIV-BYAZHIN", "Byazhin Division (public map listing)", "BWARI"},
-        {"FCT-DIV-KABUSA", "Kabusa Division (OpenStreetMap listing)", "AMAC"},
-        {"FCT-DIV-GWAGWA", "Gwagwa Division (2022 NHRC listing)", "AMAC"}, {"FCT-DIV-GALADIMA", "Galadima Division (2022 NHRC listing)", "AMAC"},
-        {"FCT-DIV-GALDIMAWA", "Galdimawa Division (2022 NHRC listing)", "AMAC"}, {"FCT-DIV-DAWAKI", "Dawaki Division (2022 NHRC listing)", "AMAC"},
-        {"FCT-DIV-KUBWA", "Kubwa Division (2022 NHRC listing)", "BWARI"}, {"FCT-DIV-RIVER-PARK", "River Park Division (2022 NHRC listing)", "AMAC"},
-        {"FCT-DIV-APO-LEG-QUARTERS", "Apo Legislative Quarters (2022 NHRC listing)", "AMAC"},
-        {"FCT-DIV-TUKASHARE", "Tukashare station site (operational status unconfirmed)", "AMAC"},
-        {"FCT-DIV-SABURI", "Saburi station site (operational status unconfirmed)", "AMAC"},
-        {"FCT-DIV-BAKO", "Bako station site (operational status unconfirmed)", "KWALI"},
-        {"FCT-DIV-YABA", "Yaba station site (operational status unconfirmed)", "ABAJI"},
-        {"FCT-DIV-GIRI", "Giri station site (operational status unconfirmed)", "GWAGWALADA"},
-        {"FCT-DIV-USHAFA", "Ushafa station site (operational status unconfirmed)", "BWARI"}
+        {"FCT-DIV-GARKI-1", "Garki 1 Division", "AMAC"},
+        {"FCT-DIV-GAMES-VILLAGE", "Games Village Police Station, Kaura", "AMAC"},
+        {"FCT-DIV-BYAZHIN", "Byazhin Division", "BWARI"},
+        {"FCT-DIV-KABUSA", "Kabusa Division", "AMAC"},
+        {"FCT-DIV-GWAGWA", "Gwagwa Division", "AMAC"}, {"FCT-DIV-GALADIMA", "Galadima Division", "AMAC"},
+        {"FCT-DIV-GALDIMAWA", "Galdimawa Division", "AMAC"}, {"FCT-DIV-DAWAKI", "Dawaki Division", "AMAC"},
+        {"FCT-DIV-KUBWA", "Kubwa Division", "BWARI"}, {"FCT-DIV-RIVER-PARK", "River Park Division", "AMAC"},
+        {"FCT-DIV-APO-LEG-QUARTERS", "Apo Legislative Quarters", "AMAC"},
+        {"FCT-DIV-TUKASHARE", "Tukashare", "AMAC"},
+        {"FCT-DIV-SABURI", "Saburi", "AMAC"},
+        {"FCT-DIV-BAKO", "Bako", "KWALI"},
+        {"FCT-DIV-YABA", "Yaba", "ABAJI"},
+        {"FCT-DIV-GIRI", "Giri", "GWAGWALADA"},
+        {"FCT-DIV-USHAFA", "Ushafa", "BWARI"}
     }) {
       OrgNode extraNode = node(extra[0], "DIVISION", extra[1], areas.get(extra[2]));
       if (extra[0].matches("FCT-DIV-(TUKASHARE|SABURI|BAKO|YABA|GIRI|USHAFA)") && extraNode.active) {
