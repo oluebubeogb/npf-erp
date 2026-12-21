@@ -158,7 +158,8 @@ public class SeedRunner implements ApplicationRunner {
     mk("zone2.command@" + domain, "Olayinka Adebanjo", "ZONE_ADMIN", z2.id, hash);
     mk("fct.command@" + domain, "Olufemi Adeyemi", "COMMAND_ADMIN", fct.id, hash);
     mk("lagos.command@" + domain, "Babatunde Ogunleye", "COMMAND_ADMIN", lag.id, hash);
-    mk("garki.area@" + domain, "Chinedu Okafor", "AREA_ADMIN", garkiAc.id, hash);
+    // The former Garki Area Command was synthetic; keep this pilot account scoped to Garki Division.
+    mk("garki.area@" + domain, "Chinedu Okafor", "AREA_ADMIN", garki.id, hash);
     mk("ikeja.area@" + domain, "Rasheed Lawal", "AREA_ADMIN", areaF.id, hash);
     mk("fct.control@" + domain, "Aisha Bello", "DISPATCHER", fct.id, hash);
     mk("lagos.control@" + domain, "Temitope Fashola", "DISPATCHER", lag.id, hash);
