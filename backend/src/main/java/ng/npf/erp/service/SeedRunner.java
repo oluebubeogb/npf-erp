@@ -110,15 +110,10 @@ public class SeedRunner implements ApplicationRunner {
     OrgNode lag = node("LAG", "STATE_COMMAND", "Lagos State Police Command", z2);
     node("OGN", "STATE_COMMAND", "Ogun State Police Command", z2);
 
-    OrgNode garkiAc = node("FCT-GARKI-AC", "AREA_COMMAND", "Garki Area Command", fct);
-    OrgNode wuseAc = node("FCT-WUSE-AC", "AREA_COMMAND", "Wuse Area Command", fct);
-    OrgNode garki = station("FCT-GARKI-DIV", "DIVISION", "Garki Division", garkiAc, 9.0330, 7.4890, new double[]{9.020, 7.475, 9.050, 7.505}, "Ahmadu Bello Way, Garki Area 1, Abuja", "+234 803 200 0101");
-    station("FCT-ASOKORO-DIV", "DIVISION", "Asokoro Division", garkiAc, 9.0450, 7.5250, new double[]{9.030, 7.508, 9.060, 7.545}, "Yakubu Gowon Crescent, Asokoro, Abuja", "+234 803 200 0102");
-    OrgNode wuse = station("FCT-WUSE-DIV", "DIVISION", "Wuse Division", wuseAc, 9.0700, 7.4790, new double[]{9.055, 7.460, 9.085, 7.495}, "Aminu Kano Crescent, Wuse 2, Abuja", "+234 803 200 0103");
-    station("FCT-MAITAMA-DIV", "DIVISION", "Maitama Division", wuseAc, 9.0880, 7.4930, new double[]{9.085, 7.478, 9.105, 7.512}, "Gana Street, Maitama, Abuja", "+234 803 200 0104");
-    station("FCT-UTAKO-DIV", "DIVISION", "Utako Division", wuseAc, 9.0650, 7.4430, new double[]{9.050, 7.425, 9.075, 7.460}, "Obafemi Awolowo Way, Utako, Abuja", "+234 803 200 0105");
-    station("FCT-AREA11-PP", "POST", "Area 11 Police Post", garki, 9.0430, 7.5010, null, "Area 11, Garki, Abuja", null);
-    station("FCT-WUSEMKT-PP", "POST", "Wuse Market Police Post", wuse, 9.0610, 7.4670, null, "Wuse Market, Zone 5, Abuja", null);
+    Map<String, OrgNode> fctDivisions = seedFctHierarchy(fct);
+    seedFctFacilities(fctDivisions);
+    OrgNode garki = fctDivisions.get("FCT-DIV-GARKI");
+    OrgNode wuse = fctDivisions.get("FCT-DIV-WUSE");
     OrgNode garkiUnit = node("FCT-GARKI-PATROL", "UNIT", "Garki Patrol Unit", garki);
     OrgNode wuseUnit = node("FCT-WUSE-PATROL", "UNIT", "Wuse Patrol Unit", wuse);
 
@@ -263,6 +258,90 @@ public class SeedRunner implements ApplicationRunner {
 
   private OrgNode createPlateauPost(String sourceId, String name, OrgNode parent) {
     return node("PLT-FAC-" + sourceId, "POST", name, parent);
+  }
+
+  /** Build the publicly documented FCT division list under clearly provisional council groupings. */
+  private Map<String, OrgNode> seedFctHierarchy(OrgNode fct) {
+    Map<String, OrgNode> areas = new LinkedHashMap<>();
+    for (String[] a : new String[][] {
+        {"AMAC", "AMAC (provisional Area Command grouping)"}, {"BWARI", "Bwari (provisional Area Command grouping)"},
+        {"GWAGWALADA", "Gwagwalada (provisional Area Command grouping)"}, {"KUJE", "Kuje (provisional Area Command grouping)"},
+        {"KWALI", "Kwali (provisional Area Command grouping)"}, {"ABAJI", "Abaji (provisional Area Command grouping)"}
+    }) {
+      OrgNode area = node("FCT-" + a[0] + "-PROVISIONAL-AC", "AREA_COMMAND", a[1], fct);
+      if (area.active) { area.active = false; nodes.save(area); }
+      areas.put(a[0], area);
+    }
+
+    Map<String, OrgNode> divisions = new LinkedHashMap<>();
+    for (String[] d : new String[][] {
+        {"MPAPE", "Mpape Divisional HQ site (opening unconfirmed)", "BWARI"}, {"GARKI", "Garki Division", "AMAC"}, {"BWARI", "Bwari Division", "BWARI"},
+        {"DUTSE", "Dutse Division", "BWARI"}, {"ZUBA", "Zuba Division", "GWAGWALADA"}, {"KARSHI", "Karshi Division", "AMAC"},
+        {"JIKWOYI", "Jikwoyi Division", "AMAC"}, {"MAITAMA", "Maitama Division", "AMAC"}, {"LUGBE", "Lugbe Division", "AMAC"},
+        {"AIRPORT", "Airport Division", "AMAC"}, {"DURUMI", "Durumi Division", "AMAC"}, {"KARMO", "Karmo Division", "AMAC"},
+        {"UTAKO", "Utako Division", "AMAC"}, {"WUYE", "Wuye Division", "AMAC"}, {"GWARINPA", "Gwarinpa Division", "AMAC"},
+        {"APO", "Apo Division", "AMAC"}, {"RUBOCHI", "Rubochi Division", "KUJE"}, {"ABAJI", "Abaji Division", "ABAJI"},
+        {"CPS", "Central Police Station (CPS)", "AMAC"}, {"NYANYA", "Nyanya Division", "AMAC"}, {"WUSE", "Wuse Division", "AMAC"},
+        {"IDDO", "Iddo Division", "AMAC"}, {"MABUSHI", "Mabushi Division", "AMAC"}, {"GWAGWALADA", "Gwagwalada Division", "GWAGWALADA"},
+        {"LIFE-CAMP", "Life Camp Division", "AMAC"}, {"KWALI", "Kwali Division", "KWALI"}, {"ASOKORO", "Asokoro Division", "AMAC"},
+        {"SARS", "FCT SARS (historical audit listing; confirm current formation)", "AMAC"}
+    }) {
+      String code = "FCT-DIV-" + d[0];
+      OrgNode division = node(code, "DIVISION", d[1], areas.get(d[2]));
+      if (("SARS".equals(d[0]) || "MPAPE".equals(d[0])) && division.active) { division.active = false; nodes.save(division); }
+      divisions.put(code, division);
+    }
+    for (String[] extra : new String[][] {
+        {"FCT-DIV-GARKI-1", "Garki 1 Division (public map listing)", "AMAC"},
+        {"FCT-DIV-GAMES-VILLAGE", "Games Village Police Station, Kaura (public map listing)", "AMAC"},
+        {"FCT-DIV-BYAZHIN", "Byazhin Division (public map listing)", "BWARI"},
+        {"FCT-DIV-KABUSA", "Kabusa Division (OpenStreetMap listing)", "AMAC"},
+        {"FCT-DIV-GWAGWA", "Gwagwa Division (2022 NHRC listing)", "AMAC"}, {"FCT-DIV-GALADIMA", "Galadima Division (2022 NHRC listing)", "AMAC"},
+        {"FCT-DIV-GALDIMAWA", "Galdimawa Division (2022 NHRC listing)", "AMAC"}, {"FCT-DIV-DAWAKI", "Dawaki Division (2022 NHRC listing)", "AMAC"},
+        {"FCT-DIV-KUBWA", "Kubwa Division (2022 NHRC listing)", "BWARI"}, {"FCT-DIV-RIVER-PARK", "River Park Division (2022 NHRC listing)", "AMAC"},
+        {"FCT-DIV-APO-LEG-QUARTERS", "Apo Legislative Quarters (2022 NHRC listing)", "AMAC"},
+        {"FCT-DIV-TUKASHARE", "Tukashare station site (operational status unconfirmed)", "AMAC"},
+        {"FCT-DIV-SABURI", "Saburi station site (operational status unconfirmed)", "AMAC"},
+        {"FCT-DIV-BAKO", "Bako station site (operational status unconfirmed)", "KWALI"},
+        {"FCT-DIV-YABA", "Yaba station site (operational status unconfirmed)", "ABAJI"},
+        {"FCT-DIV-GIRI", "Giri station site (operational status unconfirmed)", "GWAGWALADA"},
+        {"FCT-DIV-USHAFA", "Ushafa station site (operational status unconfirmed)", "BWARI"}
+    }) {
+      OrgNode extraNode = node(extra[0], "DIVISION", extra[1], areas.get(extra[2]));
+      if (extra[0].matches("FCT-DIV-(TUKASHARE|SABURI|BAKO|YABA|GIRI|USHAFA)") && extraNode.active) {
+        extraNode.active = false; nodes.save(extraNode);
+      }
+      divisions.put(extra[0], extraNode);
+    }
+
+    // Retire the earlier synthetic two-command pilot tree. Historical rows remain available but inactive.
+    jdbc.update("UPDATE org_node SET active = false, name = 'Retired pilot — ' || name, updated_at = now() " +
+        "WHERE code IN ('FCT-GARKI-AC','FCT-WUSE-AC','FCT-GARKI-DIV','FCT-ASOKORO-DIV','FCT-WUSE-DIV','FCT-MAITAMA-DIV','FCT-UTAKO-DIV','FCT-AREA11-PP','FCT-WUSEMKT-PP','FCT-GARKI-PATROL','FCT-WUSE-PATROL') " +
+        "AND active = true AND name NOT LIKE 'Retired pilot — %'");
+    return divisions;
+  }
+
+  /** Import only records with a published facility pin; keep every imported pin unverified. */
+  private void seedFctFacilities(Map<String, OrgNode> divisions) {
+    List<Map<String, Object>> records = jdbc.queryForList("SELECT source_record_id, facility_name, source_hierarchy_level, latitude, longitude, proposed_division_code, address, import_status " +
+        "FROM fct_facility_source WHERE latitude IS NOT NULL AND longitude IS NOT NULL ORDER BY source_record_id");
+    for (Map<String, Object> r : records) {
+      String sourceId = String.valueOf(r.get("source_record_id"));
+      String code = (String) r.get("proposed_division_code");
+      OrgNode parent = divisions.get(code);
+      if (parent == null) continue;
+      String level = String.valueOf(r.get("source_hierarchy_level"));
+      OrgNode stationNode = ("Divisional Headquarters".equals(level) || "Police Station".equals(level)) ? parent
+          : node("FCT-MAP-" + sourceId.replaceAll("[^A-Z0-9]+", "-"), "POST", String.valueOf(r.get("facility_name")), parent);
+      double lat = ((Number) r.get("latitude")).doubleValue();
+      double lng = ((Number) r.get("longitude")).doubleValue();
+      jdbc.update("INSERT INTO station (id, org_node_id, official_code, name, lat, lng, verified, active, fct_source_record_id, address) " +
+          "VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, false, true, ?, ?) ON CONFLICT (org_node_id) DO UPDATE SET " +
+          "name = EXCLUDED.name, lat = EXCLUDED.lat, lng = EXCLUDED.lng, verified = false, active = true, " +
+          "fct_source_record_id = EXCLUDED.fct_source_record_id, address = EXCLUDED.address, duty_phone = NULL, aor = NULL, updated_at = now()",
+          stationNode.id, stationNode.code, String.valueOf(r.get("facility_name")), lat, lng, sourceId, r.get("address"));
+    }
+    log.info("Seeded {} sourced FCT map pins; all remain GPS-unverified and excluded from dispatch until checked.", records.size());
   }
 
   private AppUser mk(String email, String name, String role, UUID scope, String hash) {

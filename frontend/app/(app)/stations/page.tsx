@@ -11,7 +11,7 @@ import { Empty, ErrorNote, Field, Modal, NodeSelect, OrgNode, PageHeader, Skelet
 import { api } from '@/lib/api';
 import type { LngLat } from '@/lib/map/geo';
 
-interface Station { id: string; orgNodeId: string; officialCode: string; sourceRecordId?: string | null; sourceImportStatus?: string | null; name: string; lat: number; lng: number; address: string | null; dutyPhone: string | null; verified: boolean; active: boolean; nodeType: string; aor: unknown; path?: string }
+interface Station { id: string; orgNodeId: string; officialCode: string; sourceRecordId?: string | null; sourceDataset?: string | null; sourceImportStatus?: string | null; name: string; lat: number; lng: number; address: string | null; dutyPhone: string | null; verified: boolean; active: boolean; nodeType: string; aor: unknown; path?: string }
 
 function ringOf(aor: unknown): LngLat[] | null {
   const g = aor as { type?: string; coordinates?: unknown } | null;
@@ -71,7 +71,7 @@ function Inner() {
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {s.verified ? <span className="chip-green"><Icon name="check" className="h-3 w-3" />GPS verified</span> : <span className="chip-amber">Not verified</span>}
                         {s.active ? <span className="chip-green">Active</span> : <span className="chip-gray">Inactive</span>}
-                        {s.sourceRecordId && <span className="chip-amber">{s.sourceImportStatus === 'IMPORTED_ACTIVE_POSSIBLE_DUPLICATE' ? 'Possible duplicate pins' : s.sourceImportStatus === 'IMPORTED_ACTIVE_PARENT_PROVISIONAL' ? 'Provisional parent' : s.sourceImportStatus === 'IMPORTED_ACTIVE_TYPE_UNCLEAR' ? 'Facility type unconfirmed' : s.sourceImportStatus === 'IMPORTED_ACTIVE_AREA_COMMAND' ? 'Area Command point' : 'Plateau dataset'} · source {s.sourceRecordId}</span>}
+                        {s.sourceRecordId && <span className="chip-amber">{s.sourceImportStatus === 'IMPORTED_ACTIVE_POSSIBLE_DUPLICATE' ? 'Possible duplicate pins' : s.sourceImportStatus === 'IMPORTED_ACTIVE_PARENT_PROVISIONAL' ? 'Provisional parent' : s.sourceImportStatus === 'IMPORTED_ACTIVE_TYPE_UNCLEAR' ? 'Facility type unconfirmed' : s.sourceImportStatus === 'IMPORTED_ACTIVE_AREA_COMMAND' ? 'Area Command point' : s.sourceDataset || 'Source dataset'} · source {s.sourceRecordId}</span>}
                         {s.aor ? <span className="chip-blue">Area set</span> : <span className="chip-gray">No area</span>}
                         {s.dutyPhone && <a href={`tel:${s.dutyPhone}`} onClick={(e) => e.stopPropagation()} className="chip-gray hover:text-royal"><Icon name="phone" className="h-3 w-3" />{s.dutyPhone}</a>}
                       </div>
