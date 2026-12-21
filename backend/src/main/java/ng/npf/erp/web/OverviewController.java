@@ -50,9 +50,10 @@ public class OverviewController {
     return map("anonymised", false, "mode", access.mode(),
         "byStatus", grouped("SELECT status AS k, count(*) AS n FROM incident WHERE scope_path LIKE ? GROUP BY status", pat),
         "openByPriority", grouped("SELECT priority AS k, count(*) AS n FROM incident WHERE scope_path LIKE ? AND status IN " + OPEN + " GROUP BY priority", pat),
-        "stations", count("SELECT count(*) FROM station s " + nodeJoin.formatted("s") + " WHERE s.active", pat),
-        "verifiedStations", count("SELECT count(*) FROM station s " + nodeJoin.formatted("s") + " WHERE s.active AND s.verified", pat),
-        "onDuty", count("SELECT count(*) FROM shift sh " + nodeJoin.formatted("sh") + " WHERE sh.starts_at <= now() AND sh.ends_at > now()", pat),
+        "stations", count("SELECT count(*) FROM station s " + nodeJoin.formatted("s"), pat),
+        "activeStations", count("SELECT count(*) FROM station s " + nodeJoin.formatted("s") + " WHERE s.active", pat),
+        "verifiedStations", count("SELECT count(*) FROM station s " + nodeJoin.formatted("s") + " WHERE s.verified", pat),
+        "onDuty", count("SELECT count(DISTINCT p.id) FROM shift sh JOIN personnel p ON p.id = sh.personnel_id JOIN org_node n ON n.id = p.org_node_id AND n.path LIKE ? WHERE p.status <> 'INACTIVE' AND sh.starts_at <= now() AND sh.ends_at > now()", pat),
         "escalatedAwaiting", count("SELECT count(*) FROM incident WHERE scope_path LIKE ? AND status = 'AWAITING_ACK' AND escalation_level > 0", pat),
         "ackSeconds", map("p50", pct(ack, 50), "p90", pct(ack, 90), "n", ack.size()),
         "recent", recent);
@@ -66,8 +67,9 @@ public class OverviewController {
       out.add(map("zoneId", z.get("id"), "name", z.get("name"),
           "openIncidents", count("SELECT count(*) FROM incident WHERE scope_path LIKE ? AND status IN " + OPEN, p),
           "openP1", count("SELECT count(*) FROM incident WHERE scope_path LIKE ? AND status IN " + OPEN + " AND priority = 'P1'", p),
-          "stations", count("SELECT count(*) FROM station s JOIN org_node n ON n.id = s.org_node_id WHERE n.path LIKE ? AND s.active", p),
-          "onDuty", count("SELECT count(*) FROM shift sh JOIN org_node n ON n.id = sh.org_node_id WHERE n.path LIKE ? AND sh.starts_at <= now() AND sh.ends_at > now()", p)));
+          "stations", count("SELECT count(*) FROM station s JOIN org_node n ON n.id = s.org_node_id WHERE n.path LIKE ?", p),
+          "activeStations", count("SELECT count(*) FROM station s JOIN org_node n ON n.id = s.org_node_id WHERE n.path LIKE ? AND s.active", p),
+          "onDuty", count("SELECT count(DISTINCT p.id) FROM shift sh JOIN personnel p ON p.id = sh.personnel_id JOIN org_node n ON n.id = p.org_node_id WHERE n.path LIKE ? AND p.status <> 'INACTIVE' AND sh.starts_at <= now() AND sh.ends_at > now()", p)));
     }
     return out;
   }
