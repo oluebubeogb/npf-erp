@@ -21,8 +21,8 @@ import static ng.npf.erp.service.Notifier.map;
 /**
  * Idempotent seed, run by the API on every start.
  * - Pilot hierarchy (FCT and Lagos), stations with GPS and areas of responsibility, and default escalation rules if missing.
- * - First SUPER_ADMIN from SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD (never hardcoded). If no Super Admin exists and
- *   those are not set, start-up aborts. Existing accounts are never modified.
+ * - SUPER_ADMIN accounts from comma-separated SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD (never hardcoded).
+ *   Missing configured accounts are created; existing accounts are never modified.
  * - Pilot accounts and officers only when SEED_PILOT_DATA=true, with SEED_USER_PASSWORD (never hardcoded).
  */
 @Component
@@ -110,25 +110,20 @@ public class SeedRunner implements ApplicationRunner {
     OrgNode lag = node("LAG", "STATE_COMMAND", "Lagos State Police Command", z2);
     node("OGN", "STATE_COMMAND", "Ogun State Police Command", z2);
 
-    OrgNode garkiAc = node("FCT-GARKI-AC", "AREA_COMMAND", "Garki Area Command", fct);
-    OrgNode wuseAc = node("FCT-WUSE-AC", "AREA_COMMAND", "Wuse Area Command", fct);
-    OrgNode garki = station("FCT-GARKI-DIV", "DIVISION", "Garki Division", garkiAc, 9.0330, 7.4890, new double[]{9.020, 7.475, 9.050, 7.505}, "Ahmadu Bello Way, Garki Area 1, Abuja", "+234 803 200 0101");
-    station("FCT-ASOKORO-DIV", "DIVISION", "Asokoro Division", garkiAc, 9.0450, 7.5250, new double[]{9.030, 7.508, 9.060, 7.545}, "Yakubu Gowon Crescent, Asokoro, Abuja", "+234 803 200 0102");
-    OrgNode wuse = station("FCT-WUSE-DIV", "DIVISION", "Wuse Division", wuseAc, 9.0700, 7.4790, new double[]{9.055, 7.460, 9.085, 7.495}, "Aminu Kano Crescent, Wuse 2, Abuja", "+234 803 200 0103");
-    station("FCT-MAITAMA-DIV", "DIVISION", "Maitama Division", wuseAc, 9.0880, 7.4930, new double[]{9.085, 7.478, 9.105, 7.512}, "Gana Street, Maitama, Abuja", "+234 803 200 0104");
-    station("FCT-UTAKO-DIV", "DIVISION", "Utako Division", wuseAc, 9.0650, 7.4430, new double[]{9.050, 7.425, 9.075, 7.460}, "Obafemi Awolowo Way, Utako, Abuja", "+234 803 200 0105");
-    station("FCT-AREA11-PP", "POST", "Area 11 Police Post", garki, 9.0430, 7.5010, null, "Area 11, Garki, Abuja", null);
-    station("FCT-WUSEMKT-PP", "POST", "Wuse Market Police Post", wuse, 9.0610, 7.4670, null, "Wuse Market, Zone 5, Abuja", null);
+    Map<String, OrgNode> fctDivisions = seedFctHierarchy(fct);
+    seedFctFacilities(fctDivisions);
+    OrgNode garki = fctDivisions.get("FCT-DIV-GARKI");
+    OrgNode wuse = fctDivisions.get("FCT-DIV-WUSE");
     OrgNode garkiUnit = node("FCT-GARKI-PATROL", "UNIT", "Garki Patrol Unit", garki);
     OrgNode wuseUnit = node("FCT-WUSE-PATROL", "UNIT", "Wuse Patrol Unit", wuse);
 
     OrgNode areaF = node("LAG-AREAF-AC", "AREA_COMMAND", "Area F Command, Ikeja", lag);
     OrgNode areaA = node("LAG-AREAA-AC", "AREA_COMMAND", "Area A Command, Lagos Island", lag);
-    OrgNode ikeja = station("LAG-IKEJA-DIV", "DIVISION", "Ikeja Division", areaF, 6.6018, 3.3515, new double[]{6.590, 3.335, 6.612, 3.362}, "Obafemi Awolowo Way, Ikeja, Lagos", "+234 803 200 0201");
-    station("LAG-ALAUSA-DIV", "DIVISION", "Alausa Division", areaF, 6.6160, 3.3590, new double[]{6.612, 3.350, 6.625, 3.370}, "Alausa Secretariat Road, Ikeja, Lagos", "+234 803 200 0202");
-    station("LAG-OREGUN-DIV", "DIVISION", "Oregun Division", areaF, 6.6090, 3.3720, new double[]{6.600, 3.364, 6.618, 3.382}, "Kudirat Abiola Way, Oregun, Lagos", "+234 803 200 0203");
-    station("LAG-LIONBLD-DIV", "DIVISION", "Lion Building Division", areaA, 6.4520, 3.3960, new double[]{6.444, 3.388, 6.459, 3.404}, "Obalende Road, Lagos Island", "+234 803 200 0204");
-    station("LAG-EBUTEERO-DIV", "DIVISION", "Ebute Ero Division", areaA, 6.4600, 3.3850, new double[]{6.455, 3.378, 6.466, 3.392}, "Ebute Ero Market Road, Lagos Island", "+234 803 200 0205");
+    OrgNode ikeja = station("LAG-IKEJA-DIV", "DIVISION", "Ikeja Division", areaF, 6.6018, 3.3515, new double[]{6.590, 3.335, 6.612, 3.362}, "Obafemi Awolowo Way, Ikeja, Lagos", null);
+    station("LAG-ALAUSA-DIV", "DIVISION", "Alausa Division", areaF, 6.6160, 3.3590, new double[]{6.612, 3.350, 6.625, 3.370}, "Alausa Secretariat Road, Ikeja, Lagos", null);
+    station("LAG-OREGUN-DIV", "DIVISION", "Oregun Division", areaF, 6.6090, 3.3720, new double[]{6.600, 3.364, 6.618, 3.382}, "Kudirat Abiola Way, Oregun, Lagos", null);
+    station("LAG-LIONBLD-DIV", "DIVISION", "Lion Building Division", areaA, 6.4520, 3.3960, new double[]{6.444, 3.388, 6.459, 3.404}, "Obalende Road, Lagos Island", null);
+    station("LAG-EBUTEERO-DIV", "DIVISION", "Ebute Ero Division", areaA, 6.4600, 3.3850, new double[]{6.455, 3.378, 6.466, 3.392}, "Ebute Ero Market Road, Lagos Island", null);
     OrgNode ikejaUnit = node("LAG-IKEJA-RRS", "UNIT", "Ikeja Rapid Response Unit", ikeja);
     node("PMF", "SPECIAL_FORMATION", "Police Mobile Force", fhq);
 
@@ -142,16 +137,30 @@ public class SeedRunner implements ApplicationRunner {
     platform.putSettingIfAbsent(PlatformService.MODE, "\"AUDITED\"");
     platform.putSettingIfAbsent(PlatformService.ZONE_MINUTES, String.valueOf(env.zoneSessionDefaultMinutes));
 
-    String email = Optional.ofNullable(System.getenv("SUPER_ADMIN_EMAIL")).map(s -> s.trim().toLowerCase()).filter(s -> !s.isEmpty()).orElse(null);
+    List<String> adminEmails = csvSetting("SUPER_ADMIN_EMAIL").stream().map(s -> s.toLowerCase()).toList();
+    List<String> adminNames = csvSetting("SUPER_ADMIN_NAME");
     String password = System.getenv("SUPER_ADMIN_PASSWORD");
-    if (!users.existsByRole("SUPER_ADMIN")) {
-      if (email == null || password == null || password.isEmpty()) abort("no Super Admin exists and SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD are not set.");
+    if (!users.existsByRole("SUPER_ADMIN") && adminEmails.isEmpty()) {
+      abort("no Super Admin exists and SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD are not set.");
+    }
+    if (!adminEmails.isEmpty()) {
+      if (password == null || password.isEmpty()) abort("SUPER_ADMIN_PASSWORD is required when SUPER_ADMIN_EMAIL is set.");
       if (password.length() < 12) abort("SUPER_ADMIN_PASSWORD must be at least 12 characters.");
-      AppUser u = new AppUser();
-      u.id = UUID.randomUUID(); u.email = email; u.fullName = Env.opt("SUPER_ADMIN_NAME", "Force Headquarters Super Admin"); u.role = "SUPER_ADMIN"; u.scopeNodeId = fhq.id; u.passwordHash = encoder.encode(password);
-      users.save(u);
-      audit.record(new AuditService.Entry("seed.super_admin_created").target("User", u.id).data("email", email));
-      log.info("Super Admin created: {} (two-step login enrolment on first sign-in)", email);
+      if (new HashSet<>(adminEmails).size() != adminEmails.size()) abort("SUPER_ADMIN_EMAIL contains a duplicate address.");
+      for (String email : adminEmails) if (!email.matches("^[^\\s@,]+@[^\\s@,]+\\.[^\\s@,]+$")) abort("Invalid email in SUPER_ADMIN_EMAIL: " + email);
+      if (!adminNames.isEmpty() && adminNames.size() != adminEmails.size()) {
+        abort("SUPER_ADMIN_NAME must contain the same number of comma-separated names as SUPER_ADMIN_EMAIL.");
+      }
+      for (int i = 0; i < adminEmails.size(); i++) {
+        String email = adminEmails.get(i);
+        if (users.findByEmail(email).isPresent()) { log.info("Configured Super Admin exists - not modified: {}", email); continue; }
+        AppUser u = new AppUser();
+        String name = adminNames.isEmpty() ? null : adminNames.get(i);
+        u.id = UUID.randomUUID(); u.email = email; u.fullName = adminName(email, adminEmails.size(), name); u.role = "SUPER_ADMIN"; u.scopeNodeId = fhq.id; u.passwordHash = encoder.encode(password);
+        users.save(u);
+        audit.record(new AuditService.Entry("seed.super_admin_created").target("User", u.id).data("email", email));
+        log.info("Super Admin created: {} (two-step login enrolment on first sign-in)", email);
+      }
     } else log.info("Super Admin exists - not modified");
 
     if (!"true".equalsIgnoreCase(Env.opt("SEED_PILOT_DATA", "false"))) return;
@@ -163,7 +172,8 @@ public class SeedRunner implements ApplicationRunner {
     mk("zone2.command@" + domain, "Olayinka Adebanjo", "ZONE_ADMIN", z2.id, hash);
     mk("fct.command@" + domain, "Olufemi Adeyemi", "COMMAND_ADMIN", fct.id, hash);
     mk("lagos.command@" + domain, "Babatunde Ogunleye", "COMMAND_ADMIN", lag.id, hash);
-    mk("garki.area@" + domain, "Chinedu Okafor", "AREA_ADMIN", garkiAc.id, hash);
+    // The former Garki Area Command was synthetic; keep this pilot account scoped to Garki Division.
+    mk("garki.area@" + domain, "Chinedu Okafor", "AREA_ADMIN", garki.id, hash);
     mk("ikeja.area@" + domain, "Rasheed Lawal", "AREA_ADMIN", areaF.id, hash);
     mk("fct.control@" + domain, "Aisha Bello", "DISPATCHER", fct.id, hash);
     mk("lagos.control@" + domain, "Temitope Fashola", "DISPATCHER", lag.id, hash);
@@ -205,13 +215,30 @@ public class SeedRunner implements ApplicationRunner {
     pilotIncidents.seed(Env.opt("SEED_EMAIL_DOMAIN", "beuden.com.ng"));
   }
 
+  private List<String> csvSetting(String key) {
+    String raw = System.getenv(key);
+    if (raw == null || raw.isBlank()) return List.of();
+    List<String> values = Arrays.stream(raw.split(",", -1)).map(String::trim).toList();
+    if (values.stream().anyMatch(String::isEmpty)) abort(key + " contains an empty comma-separated value.");
+    return values;
+  }
+
+  private String adminName(String email, int configuredCount, String configuredName) {
+    if (configuredName != null && !configuredName.isBlank()) return configuredName.trim();
+    if (configuredCount == 1) return "Force Headquarters Super Admin";
+    String local = email.substring(0, email.indexOf('@')).replaceAll("[._-]+", " ").trim();
+    String name = Arrays.stream(local.split("\\s+")).filter(s -> !s.isBlank())
+        .map(s -> Character.toUpperCase(s.charAt(0)) + s.substring(1)).collect(java.util.stream.Collectors.joining(" "));
+    return name.isBlank() ? "Force Headquarters Super Admin" : name;
+  }
+
   /** Populate the full supplied Plateau directory. Pins stay visibly unverified until field-checked. */
   private void seedPlateauFacilities(OrgNode metro, OrgNode bukuru, OrgNode langtang, OrgNode pankshin) {
-    OrgNode metroPending = node("PLT-METRO-PENDING-DIV", "DIVISION", "Provisional grouping — division not stated in source", metro);
-    OrgNode bukuruPending = node("PLT-BUKURU-PENDING-DIV", "DIVISION", "Provisional grouping — division not stated in source", bukuru);
+    OrgNode metroPending = node("PLT-METRO-PENDING-DIV", "DIVISION", "Other Divisions", metro);
+    OrgNode bukuruPending = node("PLT-BUKURU-PENDING-DIV", "DIVISION", "Other Divisions", bukuru);
     metroPending.active = false; nodes.save(metroPending);
     bukuruPending.active = false; nodes.save(bukuruPending);
-    OrgNode marit = node("PLT-MARIT-DIV", "DIVISION", "D Division Marit (public directory listing; confirm)", bukuru);
+    OrgNode marit = node("PLT-MARIT-DIV", "DIVISION", "D Division Marit", bukuru);
 
     Map<String, OrgNode> areas = Map.of("PLT-METRO-AC", metro, "PLT-BUKURU-AC", bukuru,
         "PLT-LANGTANG-AC", langtang, "PLT-PANKSHIN-AC", pankshin);
@@ -263,6 +290,90 @@ public class SeedRunner implements ApplicationRunner {
 
   private OrgNode createPlateauPost(String sourceId, String name, OrgNode parent) {
     return node("PLT-FAC-" + sourceId, "POST", name, parent);
+  }
+
+  /** Build the publicly documented FCT division list under clearly provisional council groupings. */
+  private Map<String, OrgNode> seedFctHierarchy(OrgNode fct) {
+    Map<String, OrgNode> areas = new LinkedHashMap<>();
+    for (String[] a : new String[][] {
+        {"AMAC", "AMAC grouping"}, {"BWARI", "Bwari grouping"},
+        {"GWAGWALADA", "Gwagwalada grouping"}, {"KUJE", "Kuje grouping"},
+        {"KWALI", "Kwali grouping"}, {"ABAJI", "Abaji grouping"}
+    }) {
+      OrgNode area = node("FCT-" + a[0] + "-PROVISIONAL-AC", "AREA_COMMAND", a[1], fct);
+      if (area.active) { area.active = false; nodes.save(area); }
+      areas.put(a[0], area);
+    }
+
+    Map<String, OrgNode> divisions = new LinkedHashMap<>();
+    for (String[] d : new String[][] {
+        {"MPAPE", "Mpape Division", "BWARI"}, {"GARKI", "Garki Division", "AMAC"}, {"BWARI", "Bwari Division", "BWARI"},
+        {"DUTSE", "Dutse Division", "BWARI"}, {"ZUBA", "Zuba Division", "GWAGWALADA"}, {"KARSHI", "Karshi Division", "AMAC"},
+        {"JIKWOYI", "Jikwoyi Division", "AMAC"}, {"MAITAMA", "Maitama Division", "AMAC"}, {"LUGBE", "Lugbe Division", "AMAC"},
+        {"AIRPORT", "Airport Division", "AMAC"}, {"DURUMI", "Durumi Division", "AMAC"}, {"KARMO", "Karmo Division", "AMAC"},
+        {"UTAKO", "Utako Division", "AMAC"}, {"WUYE", "Wuye Division", "AMAC"}, {"GWARINPA", "Gwarinpa Division", "AMAC"},
+        {"APO", "Apo Division", "AMAC"}, {"RUBOCHI", "Rubochi Division", "KUJE"}, {"ABAJI", "Abaji Division", "ABAJI"},
+        {"CPS", "Central Police Station (CPS)", "AMAC"}, {"NYANYA", "Nyanya Division", "AMAC"}, {"WUSE", "Wuse Division", "AMAC"},
+        {"IDDO", "Iddo Division", "AMAC"}, {"MABUSHI", "Mabushi Division", "AMAC"}, {"GWAGWALADA", "Gwagwalada Division", "GWAGWALADA"},
+        {"LIFE-CAMP", "Life Camp Division", "AMAC"}, {"KWALI", "Kwali Division", "KWALI"}, {"ASOKORO", "Asokoro Division", "AMAC"},
+        {"SARS", "FCT SARS", "AMAC"}
+    }) {
+      String code = "FCT-DIV-" + d[0];
+      OrgNode division = node(code, "DIVISION", d[1], areas.get(d[2]));
+      if (("SARS".equals(d[0]) || "MPAPE".equals(d[0])) && division.active) { division.active = false; nodes.save(division); }
+      divisions.put(code, division);
+    }
+    for (String[] extra : new String[][] {
+        {"FCT-DIV-GARKI-1", "Garki 1 Division", "AMAC"},
+        {"FCT-DIV-GAMES-VILLAGE", "Games Village Police Station, Kaura", "AMAC"},
+        {"FCT-DIV-BYAZHIN", "Byazhin Division", "BWARI"},
+        {"FCT-DIV-KABUSA", "Kabusa Division", "AMAC"},
+        {"FCT-DIV-GWAGWA", "Gwagwa Division", "AMAC"}, {"FCT-DIV-GALADIMA", "Galadima Division", "AMAC"},
+        {"FCT-DIV-GALDIMAWA", "Galdimawa Division", "AMAC"}, {"FCT-DIV-DAWAKI", "Dawaki Division", "AMAC"},
+        {"FCT-DIV-KUBWA", "Kubwa Division", "BWARI"}, {"FCT-DIV-RIVER-PARK", "River Park Division", "AMAC"},
+        {"FCT-DIV-APO-LEG-QUARTERS", "Apo Legislative Quarters", "AMAC"},
+        {"FCT-DIV-TUKASHARE", "Tukashare", "AMAC"},
+        {"FCT-DIV-SABURI", "Saburi", "AMAC"},
+        {"FCT-DIV-BAKO", "Bako", "KWALI"},
+        {"FCT-DIV-YABA", "Yaba", "ABAJI"},
+        {"FCT-DIV-GIRI", "Giri", "GWAGWALADA"},
+        {"FCT-DIV-USHAFA", "Ushafa", "BWARI"}
+    }) {
+      OrgNode extraNode = node(extra[0], "DIVISION", extra[1], areas.get(extra[2]));
+      if (extra[0].matches("FCT-DIV-(TUKASHARE|SABURI|BAKO|YABA|GIRI|USHAFA)") && extraNode.active) {
+        extraNode.active = false; nodes.save(extraNode);
+      }
+      divisions.put(extra[0], extraNode);
+    }
+
+    // Retire the earlier synthetic two-command pilot tree. Historical rows remain available but inactive.
+    jdbc.update("UPDATE org_node SET active = false, name = 'Retired pilot — ' || name, updated_at = now() " +
+        "WHERE code IN ('FCT-GARKI-AC','FCT-WUSE-AC','FCT-GARKI-DIV','FCT-ASOKORO-DIV','FCT-WUSE-DIV','FCT-MAITAMA-DIV','FCT-UTAKO-DIV','FCT-AREA11-PP','FCT-WUSEMKT-PP','FCT-GARKI-PATROL','FCT-WUSE-PATROL') " +
+        "AND active = true AND name NOT LIKE 'Retired pilot — %'");
+    return divisions;
+  }
+
+  /** Import only records with a published facility pin; keep every imported pin unverified. */
+  private void seedFctFacilities(Map<String, OrgNode> divisions) {
+    List<Map<String, Object>> records = jdbc.queryForList("SELECT source_record_id, facility_name, source_hierarchy_level, latitude, longitude, proposed_division_code, address, import_status " +
+        "FROM fct_facility_source WHERE latitude IS NOT NULL AND longitude IS NOT NULL ORDER BY source_record_id");
+    for (Map<String, Object> r : records) {
+      String sourceId = String.valueOf(r.get("source_record_id"));
+      String code = (String) r.get("proposed_division_code");
+      OrgNode parent = divisions.get(code);
+      if (parent == null) continue;
+      String level = String.valueOf(r.get("source_hierarchy_level"));
+      OrgNode stationNode = ("Divisional Headquarters".equals(level) || "Police Station".equals(level)) ? parent
+          : node("FCT-MAP-" + sourceId.replaceAll("[^A-Z0-9]+", "-"), "POST", String.valueOf(r.get("facility_name")), parent);
+      double lat = ((Number) r.get("latitude")).doubleValue();
+      double lng = ((Number) r.get("longitude")).doubleValue();
+      jdbc.update("INSERT INTO station (id, org_node_id, official_code, name, lat, lng, verified, active, fct_source_record_id, address) " +
+          "VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, false, true, ?, ?) ON CONFLICT (org_node_id) DO UPDATE SET " +
+          "name = EXCLUDED.name, lat = EXCLUDED.lat, lng = EXCLUDED.lng, verified = false, active = true, " +
+          "fct_source_record_id = EXCLUDED.fct_source_record_id, address = EXCLUDED.address, duty_phone = NULL, aor = NULL, updated_at = now()",
+          stationNode.id, stationNode.code, String.valueOf(r.get("facility_name")), lat, lng, sourceId, r.get("address"));
+    }
+    log.info("Seeded {} sourced FCT map pins; all remain GPS-unverified and excluded from dispatch until checked.", records.size());
   }
 
   private AppUser mk(String email, String name, String role, UUID scope, String hash) {

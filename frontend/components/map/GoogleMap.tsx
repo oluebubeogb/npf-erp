@@ -78,7 +78,11 @@ export default function GoogleMap({ props, config }: { props: MapProps; config: 
       if (onClick) marker.addListener('click', onClick);
       markers.current.push(marker); bounds.extend(position); count++;
     };
-    props.stations?.forEach((s) => add({ lat: s.lat, lng: s.lng }, `${s.name}${s.sourceRecordId ? ` · Plateau source ${s.sourceRecordId}` : ''}${s.verified ? '' : ' · GPS unverified'}`, s.verified ? '#008042' : '#7E91FF', () => props.onStation?.(s.id)));
+    props.stations?.forEach((s) => {
+      const phone = s.operationsManagerPhone || s.dutyPhone || s.commandPhones;
+      const contact = ` · Operations manager: ${s.operationsManagerName?.trim() || '--'} · ${phone || '--'}`;
+      add({ lat: s.lat, lng: s.lng }, `${s.name}${contact}${s.verified ? '' : ' · GPS unverified'}`, s.verified ? '#008042' : '#7E91FF', () => props.onStation?.(s.id));
+    });
     props.incidents?.filter((i) => i.lat != null && i.lng != null).forEach((i) => add({ lat: i.lat!, lng: i.lng! }, `${i.ref} · ${i.priority}`, i.priority === 'P1' ? '#13174B' : '#0E0E80', () => props.onIncident?.(i.id)));
     if (props.pick) add(props.pick, 'Selected location', '#FEA500');
     if (!props.focus && count) map.fitBounds(bounds, 48);

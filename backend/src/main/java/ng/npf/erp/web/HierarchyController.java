@@ -21,18 +21,20 @@ public class HierarchyController {
   public HierarchyController(HierarchyService svc) { this.svc = svc; }
 
   public record CreateDto(@NotNull UUID parentId, @NotNull @Pattern(regexp = TYPES, message = "invalid type") String type,
-                          @NotNull @Size(min = 2, max = 120) String name, @NotNull @Pattern(regexp = "^[A-Za-z0-9-]{2,40}$", message = "code must be 2-40 letters, digits or -") String code) {}
-  public record RenameDto(@NotNull @Size(min = 2, max = 120) String name) {}
+                          @NotNull @Size(min = 2, max = 120) String name, @NotNull @Pattern(regexp = "^[A-Za-z0-9-]{2,40}$", message = "code must be 2-40 letters, digits or -") String code,
+                          @Size(max = 120) String operationsManagerName, @Size(max = 40) String operationsManagerPhone) {}
+  public record RenameDto(@Size(min = 2, max = 120) String name, @Pattern(regexp = "^[A-Za-z0-9-]{2,40}$", message = "code must be 2-40 letters, digits or -") String code,
+                          @Size(max = 120) String operationsManagerName, @Size(max = 40) String operationsManagerPhone) {}
 
   @GetMapping public List<OrgNode> tree(@AuthenticationPrincipal AuthUser u) { return svc.tree(u); }
 
   @PostMapping public OrgNode create(@AuthenticationPrincipal AuthUser u, @Valid @RequestBody CreateDto d) {
     u.require("SUPER_ADMIN", "ZONE_ADMIN", "COMMAND_ADMIN", "AREA_ADMIN", "DPO");
-    return svc.create(u, d.parentId(), d.type(), d.name(), d.code());
+    return svc.create(u, d.parentId(), d.type(), d.name(), d.code(), d.operationsManagerName(), d.operationsManagerPhone());
   }
 
   @PatchMapping("/{id}") public OrgNode rename(@AuthenticationPrincipal AuthUser u, @PathVariable UUID id, @Valid @RequestBody RenameDto d) {
     u.require("SUPER_ADMIN", "ZONE_ADMIN", "COMMAND_ADMIN", "AREA_ADMIN");
-    return svc.rename(u, id, d.name());
+    return svc.update(u, id, d.name(), d.code(), d.operationsManagerName(), d.operationsManagerPhone());
   }
 }

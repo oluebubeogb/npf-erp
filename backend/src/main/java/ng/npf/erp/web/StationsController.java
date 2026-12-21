@@ -23,9 +23,12 @@ public class StationsController {
   public record CreateDto(@NotNull UUID parentId, @NotNull @Pattern(regexp = "^(DIVISION|POST|SPECIAL_FORMATION)$", message = "type must be DIVISION, POST or SPECIAL_FORMATION") String type,
                           @NotNull @Size(min = 2, max = 120) String name, @NotNull @Pattern(regexp = "^[A-Za-z0-9-]{2,40}$", message = "officialCode must be 2-40 letters, digits or -") String officialCode,
                           @NotNull @DecimalMin("-90") @DecimalMax("90") Double lat, @NotNull @DecimalMin("-180") @DecimalMax("180") Double lng,
-                          @Size(max = 300) String address, @Size(max = 40) String dutyPhone, Map<String, Object> aor) {}
+                          @Size(max = 300) String address, @Size(max = 40) String dutyPhone, @Size(max = 120) String operationsManagerName,
+                          @Size(max = 40) String operationsManagerPhone, Map<String, Object> aor) {}
   public record UpdateDto(@DecimalMin("-90") @DecimalMax("90") Double lat, @DecimalMin("-180") @DecimalMax("180") Double lng,
-                          @Size(max = 300) String address, @Size(max = 40) String dutyPhone, Boolean active) {}
+                          @Size(max = 300) String address, @Size(max = 40) String dutyPhone, @Size(min = 2, max = 120) String name,
+                          @Pattern(regexp = "^[A-Za-z0-9-]{2,40}$", message = "officialCode must be 2-40 letters, digits or -") String officialCode,
+                          @Size(max = 120) String operationsManagerName, @Size(max = 40) String operationsManagerPhone, Boolean active) {}
   public record AorDto(Map<String, Object> aor) {}
 
   @GetMapping public List<Map<String, Object>> list(@AuthenticationPrincipal AuthUser u) { return svc.list(u); }
@@ -36,11 +39,11 @@ public class StationsController {
 
   @PostMapping public Map<String, Object> create(@AuthenticationPrincipal AuthUser u, @Valid @RequestBody CreateDto d) {
     u.require(EDITORS);
-    return svc.create(u, d.parentId(), d.type(), d.name(), d.officialCode(), d.lat(), d.lng(), d.address(), d.dutyPhone(), d.aor());
+    return svc.create(u, d.parentId(), d.type(), d.name(), d.officialCode(), d.lat(), d.lng(), d.address(), d.dutyPhone(), d.operationsManagerName(), d.operationsManagerPhone(), d.aor());
   }
   @PatchMapping("/{id}") public Map<String, Object> update(@AuthenticationPrincipal AuthUser u, @PathVariable UUID id, @Valid @RequestBody UpdateDto d) {
     u.require(EDITORS);
-    return svc.update(u, id, d.lat(), d.lng(), d.address(), d.dutyPhone(), d.active());
+    return svc.update(u, id, d.lat(), d.lng(), d.address(), d.dutyPhone(), d.name(), d.officialCode(), d.operationsManagerName(), d.operationsManagerPhone(), d.active());
   }
   /** Independent verification by command (DPOs cannot verify their own station). */
   @PostMapping("/{id}/verify") public Map<String, Object> verify(@AuthenticationPrincipal AuthUser u, @PathVariable UUID id) {
