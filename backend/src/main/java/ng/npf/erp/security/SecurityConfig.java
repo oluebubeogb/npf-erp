@@ -35,7 +35,7 @@ public class SecurityConfig {
             .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
             .httpStrictTransportSecurity(hs -> hs.includeSubDomains(true).maxAgeInSeconds(31536000)))
         .authorizeHttpRequests(a -> a
-            .requestMatchers("/auth/login", "/auth/totp/**", "/auth/refresh", "/health", "/actuator/health/**", "/ws", "/error").permitAll()
+            .requestMatchers("/auth/login", "/auth/totp/**", "/auth/refresh", "/health", "/actuator/health/**", "/ws", "/error", "/integrations/v1/incidents").permitAll()
             .anyRequest().authenticated())
         .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> {
           res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

@@ -81,7 +81,7 @@ public class AuthFilter extends OncePerRequestFilter {
 
   static boolean isPublic(HttpServletRequest req) {
     String p = req.getRequestURI();
-    return p.equals("/auth/login") || p.startsWith("/auth/totp/") || p.equals("/auth/refresh") || p.equals("/health") || p.startsWith("/actuator/health") || p.equals("/ws");
+    return p.equals("/auth/login") || p.startsWith("/auth/totp/") || p.equals("/auth/refresh") || p.equals("/health") || p.startsWith("/actuator/health") || p.equals("/ws") || p.equals("/integrations/v1/incidents");
   }
 
   void write(HttpServletResponse res, HttpStatus s, String msg) throws IOException {

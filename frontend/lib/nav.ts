@@ -15,6 +15,7 @@ export const NAV: NavItem[] = [
   { href: '/users', label: 'Users', icon: 'usercog', roles: ['SUPER_ADMIN', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO', 'UNIT_HEAD', 'AUDITOR'], keywords: 'accounts logins access roles lock unlock', group: 'Organisation' },
   { href: '/escalation', label: 'Escalation', icon: 'escalation', roles: ['SUPER_ADMIN', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO', 'AUDITOR'], keywords: 'timers escalate overdue chain of command rules', group: 'Oversight' },
   { href: '/platform', label: 'Platform access', icon: 'shield', roles: ['SUPER_ADMIN', 'AUDITOR'], keywords: 'mode direct audited zone entry super admin map attribution settings', group: 'Oversight' },
+  { href: '/integrations', label: 'Partner integrations', icon: 'shield', roles: ['SUPER_ADMIN'], keywords: 'external platform api incidents partner credentials token integration', group: 'Oversight' },
   { href: '/audit', label: 'Audit log', icon: 'audit', roles: ['SUPER_ADMIN', 'AUDITOR', 'ZONE_ADMIN', 'COMMAND_ADMIN', 'AREA_ADMIN', 'DPO'], keywords: 'logs trail history tamper verify chain', group: 'Oversight' },
   { href: '/security', label: 'Security', icon: 'lock', keywords: '2fa two factor two-step authenticator otp recovery codes backup codes password settings', group: 'Account' },
   { href: '/session', label: 'My device', icon: 'device', keywords: 'session device phone signed in one device', group: 'Account' },
