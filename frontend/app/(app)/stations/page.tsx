@@ -70,11 +70,14 @@ function Inner() {
                       <div className="truncate font-semibold text-navy">{s.name}</div>
                       <div className="truncate text-xs text-gray-500">{TYPE_LABEL[s.nodeType]} · {s.officialCode}</div>
                       {s.address && <div className="mt-1 truncate text-xs text-gray-500">{s.address}</div>}
-                      <div className="mt-1 truncate text-xs text-gray-600">Operations manager: {s.operationsManagerName?.trim() || '--'} · {s.operationsManagerPhone || s.dutyPhone || s.commandPhones ? <a href={`tel:${s.operationsManagerPhone || s.dutyPhone || s.commandPhones}`} onClick={(e) => e.stopPropagation()} className="hover:text-royal">{s.operationsManagerPhone || s.dutyPhone || s.commandPhones}</a> : '--'}</div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {s.verified ? <span className="chip-green"><Icon name="check" className="h-3 w-3" />GPS verified</span> : <span className="chip-amber">Not verified</span>}
                         {s.active ? <span className="chip-green">Active</span> : <span className="chip-gray">Inactive</span>}
                         {s.aor ? <span className="chip-blue">Area set</span> : <span className="chip-gray">No area</span>}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        <span className="chip-gray"><Icon name="officers" className="h-3 w-3" />{s.operationsManagerName?.trim() || '--'}</span>
+                        {s.operationsManagerPhone ? <a href={`tel:${s.operationsManagerPhone}`} onClick={(e) => e.stopPropagation()} className="chip-gray hover:text-royal"><Icon name="phone" className="h-3 w-3" />{s.operationsManagerPhone}</a> : s.dutyPhone ? <a href={`tel:${s.dutyPhone}`} onClick={(e) => e.stopPropagation()} className="chip-gray hover:text-royal"><Icon name="phone" className="h-3 w-3" />{s.dutyPhone}</a> : s.commandPhones && <a href={`tel:${s.commandPhones}`} onClick={(e) => e.stopPropagation()} className="chip-gray hover:text-royal"><Icon name="phone" className="h-3 w-3" />{s.commandPhones}</a>}
                       </div>
                     </div>
                   </div>
@@ -103,13 +106,13 @@ function Inner() {
 
 function CreateStation({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { data: nodes } = useApi<OrgNode[]>('/hierarchy');
-  const [f, setF] = useState({ parentId: '', type: 'DIVISION', name: '', officialCode: '', address: '', dutyPhone: '', operationsManagerName: '', operationsManagerPhone: '' });
+  const [f, setF] = useState({ parentId: '', type: 'DIVISION', name: '', officialCode: '', address: '', operationsManagerName: '', operationsManagerPhone: '' });
   const [pt, setPt] = useState<{ lat: number; lng: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const parentTypes = f.type === 'DIVISION' ? ['AREA_COMMAND'] : f.type === 'POST' ? ['DIVISION', 'SPECIAL_FORMATION'] : ['FORCE_HQ', 'SPECIAL_FORMATION'];
   async function save() {
     setErr(null);
-    try { await api('/stations', { method: 'POST', body: { ...f, lat: pt!.lat, lng: pt!.lng, address: f.address || undefined, dutyPhone: f.dutyPhone || undefined, operationsManagerName: f.operationsManagerName.trim() || undefined, operationsManagerPhone: f.operationsManagerPhone.trim() || undefined } }); onDone(); }
+    try { await api('/stations', { method: 'POST', body: { ...f, lat: pt!.lat, lng: pt!.lng, address: f.address || undefined, operationsManagerName: f.operationsManagerName.trim() || undefined, operationsManagerPhone: f.operationsManagerPhone.trim() || undefined } }); onDone(); }
     catch (e) { setErr((e as Error).message); }
   }
   return (
@@ -123,9 +126,10 @@ function CreateStation({ onClose, onDone }: { onClose: () => void; onDone: () =>
             <Field label="Name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Asokoro Division" /></Field>
             <Field label="Official station code"><input className="input" value={f.officialCode} onChange={(e) => setF({ ...f, officialCode: e.target.value.toUpperCase() })} placeholder="e.g. FCT-ASOKORO-DIV" /></Field>
             <Field label="Address"><input className="input" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
-            <Field label="Station phone (fallback)"><input className="input" inputMode="tel" value={f.dutyPhone} onChange={(e) => setF({ ...f, dutyPhone: e.target.value })} /></Field>
-            <Field label="Operations manager name"><input className="input" value={f.operationsManagerName} onChange={(e) => setF({ ...f, operationsManagerName: e.target.value })} placeholder="Optional" /></Field>
-            <Field label="Operations manager phone (primary displayed number)"><input className="input" type="tel" maxLength={40} value={f.operationsManagerPhone} onChange={(e) => setF({ ...f, operationsManagerPhone: e.target.value })} placeholder="Optional" /></Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Operations manager name"><input className="input" value={f.operationsManagerName} onChange={(e) => setF({ ...f, operationsManagerName: e.target.value })} placeholder="Optional" /></Field>
+              <Field label="Operations manager phone"><input className="input" type="tel" maxLength={40} value={f.operationsManagerPhone} onChange={(e) => setF({ ...f, operationsManagerPhone: e.target.value })} placeholder="Optional" /></Field>
+            </div>
           </div>
           <div><span className="label">Pin the location on the map</span><MapView pick={pt} onPick={setPt} height={400} /><p className="hint">{pt ? `${pt.lat}, ${pt.lng}` : 'No pin yet'}</p></div>
         </div>
@@ -136,14 +140,14 @@ function CreateStation({ onClose, onDone }: { onClose: () => void; onDone: () =>
 }
 
 function StationContactEditor({ station, onClose, onDone }: { station: Station; onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ name: station.name, officialCode: station.officialCode, dutyPhone: station.dutyPhone ?? '', address: station.address ?? '', lat: String(station.lat), lng: String(station.lng), operationsManagerName: station.operationsManagerName ?? '', operationsManagerPhone: station.operationsManagerPhone ?? '', active: station.active });
+  const [f, setF] = useState({ name: station.name, officialCode: station.officialCode, address: station.address ?? '', lat: String(station.lat), lng: String(station.lng), operationsManagerName: station.operationsManagerName ?? '', operationsManagerPhone: station.operationsManagerPhone ?? '', active: station.active });
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   async function save() {
     setSaving(true); setErr(null);
     const lat = Number(f.lat), lng = Number(f.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) { setErr('Enter valid latitude and longitude.'); setSaving(false); return; }
-    try { await api(`/stations/${station.id}`, { method: 'PATCH', body: { ...f, dutyPhone: f.dutyPhone.trim(), address: f.address.trim(), operationsManagerName: f.operationsManagerName.trim(), operationsManagerPhone: f.operationsManagerPhone.trim(), lat, lng } }); onDone(); }
+    try { await api(`/stations/${station.id}`, { method: 'PATCH', body: { ...f, address: f.address.trim(), operationsManagerName: f.operationsManagerName.trim(), operationsManagerPhone: f.operationsManagerPhone.trim(), lat, lng } }); onDone(); }
     catch (e) { setErr((e as Error).message); setSaving(false); }
   }
   return <Modal title="Edit station" subtitle={station.name} onClose={onClose} centered>
@@ -153,17 +157,16 @@ function StationContactEditor({ station, onClose, onDone }: { station: Station; 
         <Field label="Station name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Station code"><input className="input" value={f.officialCode} onChange={(e) => setF({ ...f, officialCode: e.target.value.toUpperCase() })} /></Field>
       </div>
-      <Field label="Station phone (fallback)"><input className="input" type="tel" maxLength={40} value={f.dutyPhone} onChange={(e) => setF({ ...f, dutyPhone: e.target.value })} placeholder="Leave blank to use command contact" /></Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Operations manager name"><input className="input" value={f.operationsManagerName} onChange={(e) => setF({ ...f, operationsManagerName: e.target.value })} placeholder="Optional" /></Field>
+        <Field label="Operations manager phone"><input className="input" type="tel" maxLength={40} value={f.operationsManagerPhone} onChange={(e) => setF({ ...f, operationsManagerPhone: e.target.value })} placeholder="Optional" /></Field>
+      </div>
       <Field label="Address"><input className="input" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Latitude"><input className="input" inputMode="decimal" value={f.lat} onChange={(e) => setF({ ...f, lat: e.target.value })} /></Field>
         <Field label="Longitude"><input className="input" inputMode="decimal" value={f.lng} onChange={(e) => setF({ ...f, lng: e.target.value })} /></Field>
       </div>
       <p className="-mt-2 text-xs text-gray-500">Changing coordinates clears GPS verification; verify the new pin after saving.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Operations manager name"><input className="input" value={f.operationsManagerName} onChange={(e) => setF({ ...f, operationsManagerName: e.target.value })} placeholder="Optional" /></Field>
-        <Field label="Operations manager phone (primary displayed number)"><input className="input" type="tel" maxLength={40} value={f.operationsManagerPhone} onChange={(e) => setF({ ...f, operationsManagerPhone: e.target.value })} placeholder="Optional" /></Field>
-      </div>
       <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />Station is active</label>
       <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save station'}</button></div>
     </div>
