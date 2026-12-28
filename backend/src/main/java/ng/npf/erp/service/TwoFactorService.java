@@ -146,7 +146,7 @@ public class TwoFactorService {
 
   public Map<String, Object> status(AuthUser u) {
     AppUser user = users.findById(u.id()).orElseThrow();
-    return map("enabled", user.totpEnabled, "resetPending", user.totpResetAt != null && !user.totpEnabled, "required", env.totpRequiredRoles.contains(user.role), "recoveryCodesLeft", user.totpEnabled ? remaining(u.id()) : 0,
+    return map("globallyEnabled", env.twoFactorEnabled, "enabled", user.totpEnabled, "resetPending", user.totpResetAt != null && !user.totpEnabled, "required", env.twoFactorEnabled && env.totpRequiredRoles.contains(user.role), "recoveryCodesLeft", user.totpEnabled ? remaining(u.id()) : 0,
         "recoveryCodesTotal", CODES);
   }
 
@@ -170,6 +170,7 @@ public class TwoFactorService {
 
   /** Signed-in setup: pending secret (not active until confirmed). */
   public Map<String, Object> setup(AuthUser u, boolean restart) {
+    requireGloballyEnabled();
     AppUser user = users.findById(u.id()).orElseThrow();
     if (user.totpEnabled) throw ApiException.bad("Two-step login is already on");
     return pendingSecret(user, restart);
@@ -178,6 +179,7 @@ public class TwoFactorService {
   /** noRollbackFor: a wrong code must still keep the pending-candidate / audit writes made while checking it. */
   @Transactional(noRollbackFor = ApiException.class)
   public Map<String, Object> confirm(AuthUser u, String code) {
+    requireGloballyEnabled();
     AppUser user = users.findById(u.id()).orElseThrow();
     if (user.totpEnabled) throw ApiException.bad("Two-step login is already on");
     if (user.totpSecretEnc == null) throw ApiException.bad("Start setup first");
@@ -193,6 +195,7 @@ public class TwoFactorService {
   /** New batch; needs a current authenticator code (re-authentication). */
   @Transactional(noRollbackFor = ApiException.class)
   public Map<String, Object> regenerate(AuthUser u, String code) {
+    requireGloballyEnabled();
     AppUser user = users.findById(u.id()).orElseThrow();
     if (!user.totpEnabled || user.totpSecretEnc == null) throw ApiException.bad("Turn on two-step login first");
     Verdict v = verify(user, code);
@@ -204,5 +207,9 @@ public class TwoFactorService {
     List<String> codes = issue(user.id);
     audit.record(new AuditService.Entry("auth.recovery_codes_regenerated").actor(u).target("User", u.id()).data("previousUnused", old, "issued", codes.size()));
     return map("recoveryCodes", codes);
+  }
+
+  private void requireGloballyEnabled() {
+    if (!env.twoFactorEnabled) throw ApiException.bad("Two-step login is disabled by the system administrator");
   }
 }

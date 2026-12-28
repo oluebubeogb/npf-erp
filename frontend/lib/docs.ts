@@ -130,7 +130,7 @@ export const DOCS: DocSection[] = [
   {
     id: 'users', title: 'Managing users', icon: 'usercog', summary: 'Create accounts, unlock, sign out devices and reset two-step login.', keywords: 'users accounts create unlock disable reset two-step admin', roles: ADMINS,
     blocks: [
-      { text: 'On Users you can add accounts below your level, unlock locked accounts and sign out a user\'s device. A Super Admin, or a commander above the user in their scope, can use Reset 2FA when someone loses their authenticator. It needs your password and a reason, signs the user out and removes their recovery codes. Two settings control clock tolerance: TOTP_ALLOWED_DRIFT_STEPS (normal, 1 step = 30 s) and TOTP_MAX_RESYNC_STEPS (widest phone clock error that can be learned, 10 = about 5 min).', link: { href: '/users', label: 'Open Users' } },
+      { text: 'On Users you can add accounts below your level, unlock locked accounts and sign out a user\'s device. A Super Admin, or a commander above the user in their scope, can use Reset 2FA when someone loses their authenticator. It needs your password and a reason, signs the user out and removes their recovery codes. The system-wide TWO_FACTOR_ENABLED environment setting controls whether two-step login is active; when false, users sign in with their password and saved authenticator setups are preserved. TOTP_ALLOWED_DRIFT_STEPS controls normal clock tolerance (1 step = 30 s), and TOTP_MAX_RESYNC_STEPS controls the widest phone clock error the server can learn (10 = about 5 min).', link: { href: '/users', label: 'Open Users' } },
     ],
   },
   {

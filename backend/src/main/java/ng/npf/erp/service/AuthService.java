@@ -60,7 +60,7 @@ public class AuthService {
     }
     if (!encoder.matches(password, user.passwordHash)) { registerFailure(user, "bad_password", ctx); throw ApiException.unauthorized("Wrong email or password"); }
 
-    if (env.totpRequiredRoles.contains(user.role) || user.totpEnabled || user.totpResetAt != null) {
+    if (env.twoFactorEnabled && (env.totpRequiredRoles.contains(user.role) || user.totpEnabled || user.totpResetAt != null)) {
       if (!user.totpEnabled || user.totpSecretEnc == null) {
         String enrolToken = jwt.sign(Map.of("did", ctx.deviceId(), "typ", "totp-enrol"), user.id.toString(), 600);
         audit.record(a("auth.totp_enrolment_required", user, ctx));
@@ -181,6 +181,7 @@ public class AuthService {
 
   /** Pending secret for sign-in enrolment. Reused until activated (restart=true starts over with a new one). */
   public Map<String, Object> beginEnrol(String enrolToken, boolean restart) {
+    if (!env.twoFactorEnabled) throw ApiException.bad("Two-step login is disabled by the system administrator");
     Claims c = enrolClaims(enrolToken);
     AppUser user = users.findById(UUID.fromString(c.getSubject())).orElseThrow(() -> ApiException.unauthorized("Enrolment link expired, sign in again"));
     if (user.totpEnabled) throw ApiException.bad("Two-step login already set up");
@@ -197,6 +198,7 @@ public class AuthService {
   }
 
   public Map<String, Object> activateTotp(String enrolToken, String code, ClientCtx ctx) {
+    if (!env.twoFactorEnabled) throw ApiException.bad("Two-step login is disabled by the system administrator");
     Claims c = enrolClaims(enrolToken);
     if (!Objects.equals(c.get("did"), ctx.deviceId())) throw ApiException.unauthorized("Device mismatch");
     AppUser user = users.findById(UUID.fromString(c.getSubject())).orElseThrow();
