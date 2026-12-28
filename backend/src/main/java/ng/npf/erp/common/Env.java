@@ -14,6 +14,8 @@ public class Env {
   public final int refreshTtlDays = num("REFRESH_TTL_DAYS", 7);
   public final String fieldKey = req("FIELD_ENCRYPTION_KEY");
   public final String totpIssuer = opt("TOTP_ISSUER", "NPF-ERP");
+  /** Global switch for requiring and managing two-step login. Keep enabled unless password-only login is intentional. */
+  public final boolean twoFactorEnabled = opt("TWO_FACTOR_ENABLED", "true").equalsIgnoreCase("true");
   /** How many 30 s steps either side of "now" a code may be off (phone clock drift). 1 = +/-30 s. */
   public final int totpAllowedDriftSteps = Math.max(0, Math.min(4, num("TOTP_ALLOWED_DRIFT_STEPS", 1)));
   /** Widest phone clock offset (in 30 s steps) that may be learned during a two-code confirmation. 10 = about 5 min; capped at 120; 0 turns it off. */

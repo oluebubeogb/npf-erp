@@ -8,7 +8,7 @@ import { CodeInput, QrBlock, RecoveryCodes, Steps } from '@/components/TwoFactor
 import { Card, ErrorNote, Notice, PageHeader, Skeleton, useApi } from '@/components/ui';
 import { api } from '@/lib/api';
 
-interface Status { enabled: boolean; resetPending?: boolean; required: boolean; recoveryCodesLeft: number; recoveryCodesTotal: number }
+interface Status { globallyEnabled: boolean; enabled: boolean; resetPending?: boolean; required: boolean; recoveryCodesLeft: number; recoveryCodesTotal: number }
 
 export default function SecurityPage() {
   const { me } = useAuth();
@@ -45,6 +45,13 @@ export default function SecurityPage() {
           </Card>
         ) : !data ? (
           <div className="card space-y-3"><Skeleton className="h-5 w-40" /><Skeleton className="h-4 w-2/3" /><Skeleton className="h-10 w-48" /></div>
+        ) : !data.globallyEnabled ? (
+          <Card title="Two-step login" icon="shield" className="mx-auto w-full max-w-xl">
+            <div className="flex flex-col items-center gap-4 py-4 text-center">
+              <span className="grid h-16 w-16 place-items-center rounded-2xl bg-gray-100 text-gray-500"><Icon name="lock" className="h-7 w-7" /></span>
+              <div><div className="text-base font-semibold text-navy">Disabled by the system administrator</div><p className="mx-auto mt-1 max-w-sm text-sm text-gray-500">Sign-in currently uses your password without an authenticator code. Your saved two-step setup is kept and can be used again if the system setting is turned back on.</p></div>
+            </div>
+          </Card>
         ) : !data.enabled ? (
           <Card title="Two-step login" icon="shield" className="mx-auto w-full max-w-xl">
             {!setup ? (
